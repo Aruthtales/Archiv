@@ -217,6 +217,7 @@
     "Gravar": "Record",
     "Atalho para desfocar": "Privacy blur shortcut",
     "Liga ou desliga o desfoque de privacidade em todas as contas. Para escolher o que é desfocado, pressione Ctrl+Shift+P (⌘+Shift+P no Mac) numa janela do WhatsApp.": "Turns the privacy blur on or off in every account. To choose what gets blurred, press Ctrl+Shift+P (⌘+Shift+P on a Mac) in a WhatsApp window.",
+    "Liga ou desliga o desfoque de privacidade em todas as contas. Para escolher o que é desfocado, pressione Ctrl+Shift+P (⌘+Shift+P no Mac) numa janela de conta.": "Turns the privacy blur on or off in every account. To choose what gets blurred, press Ctrl+Shift+P (⌘+Shift+P on a Mac) in an account window.",
     "No Linux/Wayland, configure": "On Linux/Wayland, set",
     "nos atalhos do sistema.": "in the system shortcuts.",
     "Pressione as teclas… (Esc cancela)": "Press the keys… (Esc cancels)",

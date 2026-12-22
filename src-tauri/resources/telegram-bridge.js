@@ -23,9 +23,36 @@
   // through both Notification() and a service worker registration.
   var DEDUP_MS = 3500;
   var recent = Object.create(null);
+  // Privacy blur (privacy.js) decides what a notification may show while on.
+  function privacyMask(title, body) {
+    try {
+      var p = window.__archivPrivacy;
+      if (p && typeof p.mask === "function") {
+        var masked = p.mask(title, { body: body });
+        return { title: masked.title, body: (masked.options && masked.options.body) || "" };
+      }
+    } catch (e) {}
+    return { title: title, body: body };
+  }
+  var BODY_ID = {
+    "Photo": "Foto",
+    "Video": "Video",
+    "Document": "Dokumen",
+    "Sticker": "Stiker",
+    "Voice message": "Pesan suara",
+    "Audio": "Audio",
+    "GIF": "GIF",
+    "Location": "Lokasi",
+    "Contact": "Kontak",
+    "Poll": "Jajak pendapat"
+  };
+  function localizeBody(body) {
+    return window.__WR_LANG === "id" ? (BODY_ID[body] || body) : body;
+  }
   function notify(title, body) {
-    title = String(title || "Telegram");
-    body = String(body || "");
+    var masked = privacyMask(String(title || "Telegram"), String(body || ""));
+    title = String(masked.title || "Telegram");
+    body = localizeBody(String(masked.body || ""));
     var now = Date.now();
     for (var k in recent) {
       if (now - recent[k] > DEDUP_MS) delete recent[k];

@@ -20,9 +20,9 @@ function node(tag) {
   };
 }
 
-function harness({ stored = null, documentElement = true } = {}) {
+function harness({ stored = null, documentElement = true, origin = 'https://web.whatsapp.com' } = {}) {
   const listeners = {}, docListeners = {};
-  const store = new Map(stored ? [['archiv.privacy', JSON.stringify(stored)]] : []);
+  const store = new Map(stored ? [['archiv.privacy.v2', JSON.stringify(stored)]] : []);
   const html = node('html');
   const document = {
     documentElement: documentElement ? html : null,
@@ -30,7 +30,7 @@ function harness({ stored = null, documentElement = true } = {}) {
     createElement: node,
     addEventListener(ev, fn) { docListeners[ev] = fn; },
   };
-  const window = { addEventListener(ev, fn) { listeners[ev] = fn; }, __WR_LANG: 'en', location: { origin: 'https://web.whatsapp.com' } };
+  const window = { addEventListener(ev, fn) { listeners[ev] = fn; }, __WR_LANG: 'en', location: { origin } };
   runInNewContext(source, {
     window, document,
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, v) },
@@ -39,6 +39,46 @@ function harness({ stored = null, documentElement = true } = {}) {
   return { window, document, html, listeners, docListeners, store };
 }
 
+test('telegram origin gets the blur and masks with Telegram name', () => {
+  const { window } = harness({ origin: 'https://web.telegram.org' });
+  window.__archivPrivacy.toggle();
+  const r = window.__archivPrivacy.mask('Alice', { body: 'hi', icon: 'x' });
+  assert.equal(r.title, 'Telegram');
+  assert.equal(r.options.body, 'New message');
+  assert.equal(r.options.icon, undefined);
+});
+test('indonesian language translates notification mask', () => {
+  const { window } = harness({ origin: 'https://web.whatsapp.com' });
+  window.__WR_LANG = 'id';
+  window.__archivPrivacy.toggle();
+  const r = window.__archivPrivacy.mask('Alice', { body: 'hi' });
+  assert.equal(r.options.body, 'Pesan baru');
+});
+test('other origins get no blur', () => {
+  const { window } = harness({ origin: 'https://evil.example' });
+  assert.equal(window.__archivPrivacy, undefined);
+});
+test('search results are blurred for both services', () => {
+  const tg = harness({ origin: 'https://web.telegram.org' });
+  tg.window.__archivPrivacy.toggle();
+  const tgStyle = tg.document.head.children.find((c) => c.id === '__archiv_privacy_style');
+  assert.ok(tgStyle.textContent.includes('.SearchResults .last-message'));
+  const wa = harness();
+  wa.window.__archivPrivacy.toggle();
+  const waStyle = wa.document.head.children.find((c) => c.id === '__archiv_privacy_style');
+  assert.ok(waStyle.textContent.includes("#side [role='listitem']"));
+});
+test('all list groups on use one container blur instead of per-row filters', () => {
+  const wa = harness({ stored: { on: true, g: { preview: { on: true }, media: { on: true }, avatars: { on: true }, names: { on: true } } } });
+  wa.window.__archivPrivacy.toggle();
+  const style = wa.document.head.children.find((c) => c.id === '__archiv_privacy_style');
+  assert.ok(style.textContent.includes("#pane-side{filter:blur("));
+  assert.ok(!style.textContent.includes("#pane-side [data-testid='cell-frame-secondary']"));
+  const tg = harness({ origin: 'https://web.telegram.org', stored: { on: true, g: { preview: { on: true }, media: { on: true }, avatars: { on: true }, names: { on: true } } } });
+  tg.window.__archivPrivacy.toggle();
+  const tgStyle = tg.document.head.children.find((c) => c.id === '__archiv_privacy_style');
+  assert.ok(tgStyle.textContent.includes(".ChatList{filter:blur("));
+});
 test('mask leaves notifications alone while the blur is off', () => {
   const { window } = harness();
   const r = window.__archivPrivacy.mask('Alice', { body: 'hi', icon: 'x' });

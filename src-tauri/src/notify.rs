@@ -389,7 +389,19 @@ pub fn from_event(
 }
 fn attributed_title(app: &AppHandle, label: &str, title: &str) -> String {
     let f = crate::accounts::load(app);
-    if f.accounts.len() > 1 {
+    attributed_title_in(&f, label, title)
+}
+/// Prefix the account name only when the same service has several accounts;
+/// with one account per service the sender/chat name alone is the cleanest
+/// notification title (and the app icon identifies Archiv).
+fn attributed_title_in(f: &crate::accounts::AccountsFile, label: &str, title: &str) -> String {
+    let service = crate::accounts::service_from_label(label);
+    let same_service = f
+        .accounts
+        .iter()
+        .filter(|a| Some(a.service) == service)
+        .count();
+    if same_service > 1 {
         if let Some(a) = f
             .accounts
             .iter()
@@ -933,6 +945,43 @@ fn windows_toast(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn title_prefixes_account_only_when_service_has_multiple_accounts() {
+        use crate::accounts::{Account, AccountsFile, Service};
+        let mk = |id: &str, name: &str, service| Account {
+            id: id.into(),
+            name: name.into(),
+            order: 0,
+            service,
+            store_uuid: None,
+            notifications: true,
+        };
+        let one = AccountsFile {
+            accounts: vec![
+                mk("default", "Zennrch", Service::WhatsApp),
+                mk("telegram", "Telegram", Service::Telegram),
+            ],
+            next_seq: 1,
+            startup_account: None,
+        };
+        assert_eq!(attributed_title_in(&one, "wa-default", "Bob"), "Bob");
+        assert_eq!(attributed_title_in(&one, "tg-telegram", "nexora"), "nexora");
+        let two = AccountsFile {
+            accounts: vec![
+                mk("default", "Zennrch", Service::WhatsApp),
+                mk("acct-1", "Kerja", Service::WhatsApp),
+                mk("telegram", "Telegram", Service::Telegram),
+            ],
+            next_seq: 2,
+            startup_account: None,
+        };
+        assert_eq!(
+            attributed_title_in(&two, "wa-default", "Bob"),
+            "Zennrch: Bob"
+        );
+        assert_eq!(attributed_title_in(&two, "wa-acct-1", "Bob"), "Kerja: Bob");
+        assert_eq!(attributed_title_in(&two, "tg-telegram", "nexora"), "nexora");
+    }
     #[test]
     fn desktop_entry_names_the_installed_desktop_file() {
         assert_eq!(

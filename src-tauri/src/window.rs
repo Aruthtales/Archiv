@@ -178,11 +178,9 @@ macro_rules! account_webview {
             } else {
                 ""
             })
-            .initialization_script(if service == crate::accounts::Service::WhatsApp {
-                include_str!("../resources/privacy.js")
-            } else {
-                ""
-            })
+            // Privacy blur applies to every service page (privacy.js gates its
+            // own origins and picks the matching selectors).
+            .initialization_script(include_str!("../resources/privacy.js"))
             .initialization_script(if service == crate::accounts::Service::WhatsApp
                 && crate::settings::load($app).hide_app_banner
             {

@@ -1,6 +1,25 @@
 (function () {
   "use strict";
-  function L(pt, en) { return window.__WR_LANG === "en" ? en : pt; }
+  var ID = {
+    "Configurações do Archiv": "Pengaturan Archiv",
+    "Conta: ": "Akun: ",
+    "Conta atual: ": "Akun saat ini: ",
+    "Contas": "Akun",
+    "Contas do Archiv": "Akun Archiv",
+    " conversas não lidas": " obrolan belum dibaca",
+    "Escolha uma conta": "Pilih akun",
+    "Fechar": "Tutup",
+    "Gerenciar contas e configurações": "Kelola akun dan pengaturan",
+    "Suas contas": "Akun Anda",
+    "Trocar conta do WhatsApp": "Ganti akun WhatsApp",
+    " — Trocar conta": " — Ganti akun",
+    "Trocar conta": "Ganti akun"
+  };
+  function L(pt, en) {
+    if (window.__WR_LANG === "en") return en;
+    if (window.__WR_LANG === "id") return ID[pt] || en;
+    return pt;
+  }
   if (!(window.__ARCHIV_WINDOWS__ || window.__ARCHIV_SINGLE__) || location.origin !== "https://web.whatsapp.com") return;
   var state = { accounts: [], current_id: "", native_notifications: false };
   var misses = 0, host, root, menu, gear, accountButton, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver;

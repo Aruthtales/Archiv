@@ -349,7 +349,7 @@ pub fn test_notification(window: Webview, app: AppHandle) -> Result<String, Stri
         &app,
         &label,
         tr("Teste do Archiv").as_ref(),
-        tr("Se você está vendo este aviso, o Windows exibiu o teste.").as_ref(),
+        tr("Se você está vendo este aviso, o sistema exibiu o teste.").as_ref(),
         None,
         notify::Source::Test,
     );

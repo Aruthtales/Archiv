@@ -76,6 +76,21 @@ test("title normalization handles leading and trailing counts", () => {
   assert.equal(h.window.__archivNormalizedTitle("Telegram"), "Telegram");
 });
 
+test("notification goes through privacy mask when blur is on", () => {
+  const h = harness();
+  h.window.__archivPrivacy = { mask: () => ({ title: "Telegram", options: { body: "New message" } }) };
+  new h.window.Notification("Alice", { body: "secret" });
+  const n = h.calls.filter((c) => c.cmd === "notify").at(-1);
+  assert.equal(n.args.title, "Telegram");
+  assert.equal(n.args.body, "New message");
+});
+test("media notification labels are localized for Indonesian", () => {
+  const h = harness();
+  h.window.__WR_LANG = "id";
+  new h.window.Notification("nexora", { body: "Photo" });
+  const n = h.calls.filter((c) => c.cmd === "notify").at(-1);
+  assert.equal(n.args.body, "Foto");
+});
 test("unread title change reaches set_unread", () => {
   const h = harness();
   h.document.title = "Telegram (3)";

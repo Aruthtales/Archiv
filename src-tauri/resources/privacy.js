@@ -1,10 +1,37 @@
 (function () {
   "use strict";
-  if (window.location.origin !== "https://web.whatsapp.com") return;
+  var ORIGIN = window.location.origin;
+  var IS_TELEGRAM = ORIGIN === "https://web.telegram.org";
+  if (ORIGIN !== "https://web.whatsapp.com" && !IS_TELEGRAM) return;
   if (window.__archivPrivacy) return;
+  var SERVICE_NAME = IS_TELEGRAM ? "Telegram" : "WhatsApp";
   var KEY = "archiv.privacy.v2", STYLE_ID = "__archiv_privacy_style";
   // Interface language, injected by Rust (window.__WR_LANG) before page load.
-  function L(pt, en) { return window.__WR_LANG === "en" ? en : pt; }
+  var ID = {
+    "Todas as mensagens da conversa": "Semua pesan dalam obrolan",
+    "Prévia das últimas mensagens": "Pratinjau pesan terakhir",
+    "Prévia de mídia": "Pratinjau media",
+    "Galeria de mídia": "Galeri media",
+    "Campo de texto": "Kolom teks",
+    "Fotos de perfil": "Foto profil",
+    "Nomes de grupos e contatos": "Nama grup dan kontak",
+    "Intensidade do desfoque": "Intensitas blur",
+    "Intensidade do desfoque: ": "Intensitas blur: ",
+    "Desfoque de privacidade": "Blur privasi",
+    "O que desfocar": "Yang di-blur",
+    "Desfoque": "Blur",
+    "Ocultar conteúdo das notificações": "Sembunyikan isi notifikasi",
+    "Sem animação": "Tanpa animasi",
+    "Mostrar tudo com o mouse sobre a janela": "Tampilkan semua saat kursor di jendela",
+    "Desfocar tudo quando ocioso": "Blur semua saat idle",
+    "após": "setelah",
+    "Nova mensagem": "Pesan baru"
+  };
+  function L(pt, en) {
+    if (window.__WR_LANG === "en") return en;
+    if (window.__WR_LANG === "id") return ID[pt] || en;
+    return pt;
+  }
 
   // Selectors are best-effort against WhatsApp Web's current DOM; adjust here.
   // WhatsApp dropped most data-testid hooks, so each group also lists the
@@ -12,14 +39,27 @@
   // hooks the MIT-licensed "Privacy Extension for WhatsApp Web" by Lukas
   // Lenhardt maintains) and, for photos, the profile-picture CDN host.
   var GROUPS = [
-    { id: "chat", label: function () { return L("Todas as mensagens da conversa", "All messages in chat"); }, amt: true, sel: ["#main [data-id]", "div._amk4 > ._amk6", "div._amk4 ._am2s"] },
-    { id: "preview", label: function () { return L("Prévia das últimas mensagens", "Last message previews"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-secondary']", "#pane-side [role='listitem'] div[role='gridcell']:nth-child(2) > div:nth-child(2)", "div._ak8k"] },
+    { id: "chat", label: function () { return L("Todas as mensagens da conversa", "All messages in chat"); }, amt: true, sel: ["#main [data-id]", "div._amk4 > ._amk6", "div._amk4 ._am2s", "#main .search-result", "#side .search-result"] },
+    { id: "preview", label: function () { return L("Prévia das últimas mensagens", "Last message previews"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-secondary']", "#pane-side [role='listitem'] div[role='gridcell']:nth-child(2) > div:nth-child(2)", "div._ak8k", "#side [role='listitem']", "#side [data-testid='cell-frame-secondary']", "#side .search-result"] },
     { id: "media", label: function () { return L("Prévia de mídia", "Media previews"); }, amt: true, sel: ["#main [data-id] img", "#main [data-id] video", "#main [data-id] canvas", "#main [data-id] [style*='background-image']", "div._ahy5 > div", "div._ak4o", "div._aju3 ._agtn > div", "div.xz9dduz > div:first-child", "div._ajwt > div:first-child > div:nth-child(2) > div", "div._ak3i"] },
     { id: "gallery", label: function () { return L("Galeria de mídia", "Media gallery"); }, amt: true, sel: ["[data-animate-media-viewer] img", "[data-animate-media-viewer] video", "[role='dialog'] img", "[role='dialog'] video", "div._ajuf._ajuh._ajug > div", "div.x1conndi", "div.x4t2iug", "div._ak15 > ._ahwq"] },
     { id: "input", label: function () { return L("Campo de texto", "Text input"); }, amt: false, sel: ["#main footer [contenteditable]", "div._ak1l", "div._ak1r", "div._ajwt [contenteditable]"] },
     { id: "avatars", label: function () { return L("Fotos de perfil", "Profile pictures"); }, amt: true, sel: ["#pane-side img", "#main header img", "#side header img", "img[src*='pps.whatsapp.net']", "[role='listitem'] ._ak8h", "[role='dialog'] ._ak8h", "div[role='button'][class=''] ._ak8h", "header > div[role='button']:first-child > div", "div._amk4 > div[role='button']", "div._ahz2", "div._ak4m", "div.overlay ._ak8h"] },
     { id: "names", label: function () { return L("Nomes de grupos e contatos", "Group and contact names"); }, amt: true, sel: ["#pane-side [data-testid='cell-frame-title']", "#main header span[dir='auto']", "#main [data-id] [data-testid='author']", "[role='listitem'] ._ak8q", "[role='listitem'] ._am_2", "div[role='button'][class=''] ._ak8q", "[role='dialog'] ._ak8q", "[role='dialog'] div.copyable-text", "div._ahxj", "div._ahz1", "div.overlay ._ak8q", "div._ak1d > div:first-child > div:first-child > :not(:first-child)"] }
   ];
+  // Telegram Web A selectors (best-effort; adjust here when its DOM changes).
+  if (IS_TELEGRAM) {
+    var TG_SEL = {
+      chat: [".MessageList .Message .text-content", ".MessageList .message", ".bubble .message", "#main .Message", ".SearchResults .Message", ".SearchResults .text-content", ".search-results .message"],
+      preview: [".ChatList .last-message", ".ChatList .subtitle", ".ChatList .ListItem .last-message", ".chat-list .last-message", "[data-testid='chat-list'] .last-message", ".SearchResults .last-message", ".SearchResults .subtitle", ".search-results .last-message"],
+      media: [".Message .media-container", ".Message img.media-photo", ".Message video", ".Message .web-page-preview", ".MediaViewer img", ".media-viewer img", ".SearchResults img", ".SearchResults .media-container", ".SearchResults video"],
+      gallery: [".MediaViewer", ".media-viewer", "[data-testid='media-viewer'] img", "[data-testid='media-viewer'] video"],
+      input: ["#main .input-message-input", ".input-message-container [contenteditable='true']", "#editable-message-text", ".NewMessageWrapper [contenteditable='true']"],
+      avatars: [".ChatList .Avatar", ".ChatList img.avatar", ".Message .Avatar", ".SearchResults .Avatar", ".avatar"],
+      names: [".ChatList .peer-title", ".chat-list .peer-title", ".Message .peer-title", ".Message .sender-title", ".ChatInfo .peer-title", ".SearchResults .peer-title", ".SearchResults .sender-title"]
+    };
+    GROUPS.forEach(function (g) { g.sel = TG_SEL[g.id] || []; });
+  }
   var DEFAULTS = {
     // Off until the user turns it on: an update must never blur anyone's chats.
     on: false, noTransition: false, unblurHover: false, notif: true,
@@ -47,14 +87,30 @@
 
   function css() {
     var R = "html[data-wr-privacy='on']", out = [], all = [];
+    // When every chat-list group is blurred, one filter on the list container
+    // is far cheaper than a filter on each row/avatar/name (WebKitGTK lags).
+    var LIST_GROUPS = ["preview", "media", "avatars", "names"];
+    var listContainer = IS_TELEGRAM ? ".ChatList" : "#pane-side";
+    var listAll = LIST_GROUPS.every(function (id) { return cfg.g[id].on; });
+    var listAmt = 0;
     GROUPS.forEach(function (g) {
       var c = cfg.g[g.id]; if (!c.on) return;
+      if (listAll && LIST_GROUPS.indexOf(g.id) >= 0) {
+        listAmt = Math.max(listAmt, num(c.amt, 1, 40));
+        return;
+      }
       var sel = g.sel.map(function (s) { return R + " " + s; });
       all = all.concat(sel);
       out.push(sel.join(",") + "{filter:blur(" + (g.amt ? num(c.amt, 1, 40) : 6) + "px)!important;" +
         (cfg.noTransition ? "" : "transition:filter .15s ease;") + "}");
       out.push(sel.map(function (s) { return s + ":hover"; }).join(",") + "{filter:none!important}");
     });
+    if (listAll) {
+      var listSel = R + " " + listContainer;
+      all.push(listSel);
+      out.push(listSel + "{filter:blur(" + listAmt + "px)!important;" +
+        (cfg.noTransition ? "" : "transition:filter .15s ease;") + "}");
+    }
     if (cfg.unblurHover && all.length)
       out.push(all.map(function (s) { return "html:hover:not([data-wr-idle='on']) " + s.slice(R.length + 1); }).join(",") + "{filter:none!important}");
     if (cfg.idle.on)
@@ -160,7 +216,7 @@
       Object.keys(options).forEach(function (k) { o[k] = options[k]; });
       var hideText = cfg.g.chat.on || cfg.g.preview.on;
       // The sender's name and photo identify the chat as much as the text.
-      if (hideText || cfg.g.names.on) title = "WhatsApp";
+      if (hideText || cfg.g.names.on) title = SERVICE_NAME;
       if (hideText) o.body = L("Nova mensagem", "New message");
       if (hideText || cfg.g.names.on || cfg.g.avatars.on) { delete o.icon; delete o.image; }
       return { title: title, options: o };
