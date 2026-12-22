@@ -908,6 +908,81 @@ pub async fn sleep_account(
     crate::sessions::sleep_account(&app, &id).map_err(|e| e.to_string())
 }
 
+/// Open the experimental unified unread/recent view. Local windows only.
+#[tauri::command]
+pub fn open_unified(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    crate::window::open_unified_window(&app);
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UnifiedAccount {
+    pub id: String,
+    pub name: String,
+    pub service: accounts::Service,
+    pub unread: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UnifiedSnapshot {
+    pub accounts: Vec<UnifiedAccount>,
+    pub recent: Vec<crate::unified::RecentItem>,
+}
+
+/// Data for the unified view: per-account unread totals plus recent
+/// notifications kept in memory. Local unified window only.
+#[tauri::command]
+pub fn list_unified(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+) -> Result<UnifiedSnapshot, String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let f = accounts::load(&app);
+    let counts = {
+        let state = app.state::<UnreadMap>();
+        let map = crate::lock::guard(&state).clone();
+        map
+    };
+    let mut accounts: Vec<UnifiedAccount> = f
+        .accounts
+        .iter()
+        .map(|a| UnifiedAccount {
+            id: a.id.clone(),
+            name: a.name.clone(),
+            service: a.service,
+            unread: crate::unread::visible(counts.get(&a.id).copied().unwrap_or(0)),
+        })
+        .collect();
+    accounts.sort_by_key(|a| {
+        f.accounts
+            .iter()
+            .find(|x| x.id == a.id)
+            .map(|x| x.order)
+            .unwrap_or(u32::MAX)
+    });
+    Ok(UnifiedSnapshot {
+        accounts,
+        recent: crate::unified::list(&app),
+    })
+}
+
+#[tauri::command]
+pub fn clear_unified(window: tauri::Webview, app: tauri::AppHandle) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    crate::unified::clear(&app);
+    Ok(())
+}
+
 #[tauri::command]
 pub fn list_accounts(
     window: tauri::Webview,

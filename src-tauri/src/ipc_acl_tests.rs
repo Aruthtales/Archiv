@@ -180,6 +180,7 @@ fn the_shell_page_keeps_its_local_commands() {
         "remove_account",
         "reload_account",
         "sleep_account",
+        "open_unified",
     ] {
         assert!(
             allowed(&app, "shell-main", local, cmd),
@@ -190,6 +191,24 @@ fn the_shell_page_keeps_its_local_commands() {
         assert!(
             !allowed(&app, "shell-main", local, cmd),
             "shell must not reach {cmd}"
+        );
+    }
+}
+
+#[test]
+fn the_unified_window_keeps_only_its_local_commands() {
+    let app = app();
+    let local = "tauri://localhost/";
+    for cmd in ["list_unified", "clear_unified", "open_account"] {
+        assert!(
+            allowed(&app, "unified", local, cmd),
+            "unified must be allowed {cmd}"
+        );
+    }
+    for cmd in ["notify", "list_accounts", "get_settings", "unlock_password"] {
+        assert!(
+            !allowed(&app, "unified", local, cmd),
+            "unified must not reach {cmd}"
         );
     }
 }

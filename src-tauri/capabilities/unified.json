@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "unified-local",
+  "description": "Experimental unified unread/recent view (local page): read snapshot, clear recent feed, open an account.",
+  "permissions": [
+    "core:default",
+    "allow-list-unified",
+    "allow-clear-unified",
+    "allow-open-account"
+  ],
+  "webviews": [
+    "unified"
+  ]
+}

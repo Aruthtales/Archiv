@@ -30,7 +30,7 @@ pub fn local_url(u: &tauri::Url) -> bool {
     )
 }
 pub fn trusted_local(v: &Webview) -> bool {
-    (matches!(v.label(), "settings" | "lock") || v.label().starts_with("shell-"))
+    (matches!(v.label(), "settings" | "lock" | "unified") || v.label().starts_with("shell-"))
         && v.url().is_ok_and(|u| local_url(&u))
 }
 fn local(v: &Webview, app: &AppHandle) -> Result<(), String> {
@@ -120,6 +120,8 @@ pub fn broadcast(app: &AppHandle) {
             }
         } else if label == "settings" {
             let _ = v.eval("typeof loadAccounts === 'function' && !accountsBusy && loadAccounts()");
+        } else if label == "unified" {
+            let _ = v.eval("window.refresh && window.refresh()");
         } else if label.starts_with("shell-") {
             let current = crate::sessions::selected(app, v.window().label())
                 .and_then(|label| accounts::id_from_label(&label).map(str::to_owned));

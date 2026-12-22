@@ -92,6 +92,7 @@ window.refresh=async(currentId)=>{
     drawCards(list,activeId);
   }catch{}finally{busy=false;}
 };
+document.getElementById("unified").onclick=()=>invoke("open_unified").catch(()=>{});
 document.getElementById("settings").onclick=()=>invoke("open_app_panel");
 document.getElementById("logo").onclick=()=>{
   const first=tabs.querySelector(".tab");
