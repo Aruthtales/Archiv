@@ -20,7 +20,6 @@ bundled browser engine, no protocol reimplementation, no telemetry.
 | Accounts | Multiple accounts per service, isolated profiles, lazy-loaded pages |
 | Tabs | Chrome-like account tabs with unread badges, loading spinner, context menu; `Ctrl+1..9`, `Ctrl+Tab` |
 | Notifications | Native per account, privacy masking, click focuses the account |
-| Tray | Separate WhatsApp and Telegram tray icons with per-service unread counts |
 | Privacy blur | WhatsApp + Telegram: chat, search results, previews, media, names, avatars; toggle `Ctrl+Shift+P` |
 | Languages | Indonesian, English, Portuguese, Spanish, Arabic |
 | Platforms | Linux, Windows, macOS |
@@ -39,7 +38,6 @@ an optional later experiment.
   (and reconnect) the first time you select their tab, saving RAM. A spinner
   shows on the tab until its page is ready.
 - Tab context menu: reload, sleep now (unload the page), rename, remove.
-- Separate WhatsApp and Telegram tray icons, each with its own unread count.
 - Add accounts per service in Settings; each account gets its own cookie and
   storage profile.
 - Privacy blur works on both services, including search results; when enabled,

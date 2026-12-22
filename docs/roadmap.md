@@ -68,8 +68,8 @@ rendering, and the injected UI follows the Indonesian language setting. M3
 follow-up: lazy-loaded accounts (only the startup account boots), Chrome-like
 account tabs with unread badges, `Ctrl+1..9` / `Ctrl+Tab` shortcuts, and Linux
 notification click focusing the account, per-tab loading spinner, tab context
-menu (reload/sleep/rename/remove), and separate WhatsApp/Telegram tray icons
-with per-service unread counts. Still unverified: Telegram unread badge in the
+menu (reload/sleep/rename/remove), and a single tray icon with per-account
+unread counts in the menu. Still unverified: Telegram unread badge in the
 tray. Telegram/WhatsApp voice/video
 calls do not work on Linux (WebKitGTK has no WebRTC backend); out of scope
 without changing the webview engine.
