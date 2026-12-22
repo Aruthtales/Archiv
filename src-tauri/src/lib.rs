@@ -89,8 +89,7 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     gpu::apply_gstreamer_env();
 
-    let smoke_mode =
-        cfg!(debug_assertions) && std::env::var("ARCHIV_SMOKE").as_deref() == Ok("1");
+    let smoke_mode = cfg!(debug_assertions) && std::env::var("ARCHIV_SMOKE").as_deref() == Ok("1");
     let mut context = tauri::generate_context!();
     if smoke_mode {
         context.config_mut().identifier = "app.archiv.desktop.smoke".into();

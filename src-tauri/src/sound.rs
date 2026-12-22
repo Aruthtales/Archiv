@@ -109,8 +109,7 @@ mod tests {
         assert!(!usable(&file("alert")));
         assert!(!usable(Path::new("Z:/does/not/exist.wav")));
         // A folder named like a sound file is not one.
-        let dir =
-            std::env::temp_dir().join(format!("archiv-sound-dir-{}.mp3", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("archiv-sound-dir-{}.mp3", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert!(!usable(&dir));
     }

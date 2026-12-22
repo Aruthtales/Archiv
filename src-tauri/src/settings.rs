@@ -632,9 +632,8 @@ mod tests {
     #[test]
     fn flatpak_autostart_entry_reenters_the_sandbox() {
         let entry = flatpak_autostart_entry("io.github.aruthtales.Archiv");
-        assert!(entry.contains(
-            "Exec=flatpak run --command=archiv io.github.aruthtales.Archiv --minimized"
-        ));
+        assert!(entry
+            .contains("Exec=flatpak run --command=archiv io.github.aruthtales.Archiv --minimized"));
         assert!(entry.contains("Icon=io.github.aruthtales.Archiv"));
         assert!(entry.contains("X-Flatpak=io.github.aruthtales.Archiv"));
         assert!(!entry.contains("Exec=/app/bin/archiv"));

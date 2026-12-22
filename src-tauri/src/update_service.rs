@@ -312,7 +312,9 @@ fn finish(app: &AppHandle, rel: &Release, outcome: Outcome, auto: bool) {
                 crate::notify::show_update(
                     app,
                     &trf("Archiv {0} foi instalado", &[&rel.version]),
-                    &tr("Reinicie o Archiv para usar a nova versão (Configurações → Atualizações)."),
+                    &tr(
+                        "Reinicie o Archiv para usar a nova versão (Configurações → Atualizações).",
+                    ),
                 );
             }
         }

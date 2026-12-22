@@ -64,8 +64,7 @@ const BRIDGE_JS: &str = include_str!("../resources/bridge.js");
 const UPSELL_JS: &str = include_str!("../resources/upsell.js");
 /// Opens (or closes) the privacy blur panel in an account page (privacy.js).
 #[cfg(windows)]
-pub(crate) const PRIVACY_PANEL_JS: &str =
-    "window.__archivPrivacy&&window.__archivPrivacy.panel()";
+pub(crate) const PRIVACY_PANEL_JS: &str = "window.__archivPrivacy&&window.__archivPrivacy.panel()";
 /// Linux only: makes attaching a video work on WebKitGTK (see the file header).
 const MEDIA_JS: &str = if cfg!(target_os = "linux") {
     include_str!("../resources/media.js")
@@ -2468,10 +2467,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut paths = Vec::new();
         for i in 0..3 {
-            let p = dir.join(format!(
-                "archiv_test_{}_budget_{i}.bin",
-                std::process::id()
-            ));
+            let p = dir.join(format!("archiv_test_{}_budget_{i}.bin", std::process::id()));
             let f = std::fs::File::create(&p).unwrap();
             f.set_len(200 * 1024 * 1024).unwrap();
             drop(f);
