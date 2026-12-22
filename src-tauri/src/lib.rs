@@ -236,6 +236,7 @@ pub fn run() {
             commands::reveal_download,
             commands::switcher_accounts,
             commands::switch_account,
+            commands::switch_tab,
             commands::zoom_step,
             clipboard::paste_clipboard,
             commands::get_settings,
@@ -384,7 +385,7 @@ pub fn run() {
             if let Some(account) = accounts::startup_account(&f) {
                 window::open_account_window(handle, account, open_hidden)?;
             }
-            dlog::log("startup: startup account built, others deferred");
+            dlog::log("startup: startup account built, others lazy-loaded");
             // Idle sleep (Settings → sleep_idle_hours) for single-window mode.
             if cfg!(windows) || sessions::enabled() {
                 let sleeper = handle.clone();
@@ -394,12 +395,6 @@ pub fn run() {
                     let _ = sleeper.run_on_main_thread(move || sessions::sleep_idle(&ui));
                 });
             }
-            let deferred = handle.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(window::DEFERRED_ACCOUNTS_TIMEOUT);
-                let ui = deferred.clone();
-                let _ = deferred.run_on_main_thread(move || window::open_deferred_accounts(&ui));
-            });
             // tao's content view must not re-interpret keys the webview left
             // unhandled (issue #73); needs a tao window to exist.
             #[cfg(target_os = "macos")]

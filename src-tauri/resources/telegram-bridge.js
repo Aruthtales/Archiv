@@ -148,6 +148,23 @@
     lastTitle = title;
     invoke("set_unread", { title: title, settled: Date.now() - pageStart > SETTLE_MS });
   }
+  // Keyboard tab shortcuts (Chrome-like): Ctrl/Cmd+1..9 jumps to a tab,
+  // Ctrl/Cmd+Tab cycles accounts. Rust validates the caller and target.
+  try {
+    window.addEventListener("keydown", function (e) {
+      if (e.defaultPrevented || e.altKey || !(e.ctrlKey || e.metaKey)) return;
+      var key = String(e.key || "");
+      if (/^[1-9]$/.test(key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        invoke("switch_tab", { index: Number(key) - 1 });
+      } else if (key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        invoke("switch_tab", { delta: e.shiftKey ? -1 : 1 });
+      }
+    }, true);
+  } catch (e) {}
   function start() {
     try {
       var opts = { childList: true, characterData: true, subtree: true };

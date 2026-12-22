@@ -10,7 +10,7 @@ the page to native features through a small, permissioned IPC surface.
 |---|---|---|
 | App shell | Rust, Tauri `=2.12.5` | windows, tray, notifications, downloads, updater, lock |
 | Webview | WebKitGTK 4.1 (Linux), WebView2 (Windows), WKWebView (macOS) | no bundled browser engine |
-| Local UI | static HTML/CSS/JS in `settings-ui/` | settings, lock, dialog; no framework, no build step |
+| Local UI | static HTML/CSS/JS in `settings-ui/` | settings, lock, dialog, shell tab bar; no framework, no build step |
 | Injected scripts | JS in `src-tauri/resources/` | `bridge.js`, `integration.js`, `media.js`, `privacy.js`, `upsell.js`, sound suppression |
 | IPC | Tauri commands + capability files | every command declared in `build.rs`, granted per window in `capabilities/` |
 | Storage | JSON settings + webview profile directories | settings in app config dir, sessions in app data dir |

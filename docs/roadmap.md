@@ -64,8 +64,11 @@ pass. Manual GUI check on Fedora 45 (WebKitGTK): WhatsApp + Telegram logged in,
 header service/account menu switches both ways, Telegram renders and receives
 messages and shows native notifications. Privacy blur works on both services
 including search results, with a single-container blur path for lighter
-rendering, and the injected UI follows the Indonesian language setting. Still
-unverified: Telegram unread badge in the tray. Telegram/WhatsApp voice/video
+rendering, and the injected UI follows the Indonesian language setting. M3
+follow-up: lazy-loaded accounts (only the startup account boots), Chrome-like
+account tabs with unread badges, `Ctrl+1..9` / `Ctrl+Tab` shortcuts, and Linux
+notification click focusing the account. Still unverified: Telegram unread
+badge in the tray. Telegram/WhatsApp voice/video
 calls do not work on Linux (WebKitGTK has no WebRTC backend); out of scope
 without changing the webview engine.
 

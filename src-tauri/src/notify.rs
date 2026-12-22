@@ -383,7 +383,7 @@ pub fn from_event(
             label,
             &id,
             identity,
-            os_notify(app, &title, &body, icon.as_deref()),
+            os_notify(app, &title, &body, icon.as_deref(), Some(label)),
         );
     }
 }
@@ -506,8 +506,7 @@ pub fn show_for_account(app: &AppHandle, label: &str, title: &str, body: &str) {
     windows_toast(app, title, body, None, Some(label.into()), None, false);
     #[cfg(not(windows))]
     {
-        let _ = label;
-        show(app, title, body);
+        let _ = os_notify(app, title, body, None, Some(label));
     }
 }
 pub fn show_with_icon(app: &AppHandle, title: &str, body: &str, icon: Option<&Path>) {
@@ -526,7 +525,7 @@ pub fn show_with_icon(app: &AppHandle, title: &str, body: &str, icon: Option<&Pa
     );
     #[cfg(not(windows))]
     {
-        let _ = os_notify(app, title, body, icon);
+        let _ = os_notify(app, title, body, icon, None);
     }
 }
 
@@ -550,7 +549,13 @@ fn desktop_entry(flatpak_id: Option<&str>, appimage: bool) -> String {
 /// desktop file (`desktop-entry`), uses normal urgency and the instant-message
 /// category. The notification plugin sends none of these.
 #[cfg(target_os = "linux")]
-fn os_notify(_app: &AppHandle, title: &str, body: &str, icon: Option<&Path>) -> bool {
+fn os_notify(
+    app: &AppHandle,
+    title: &str,
+    body: &str,
+    icon: Option<&Path>,
+    account: Option<&str>,
+) -> bool {
     use notify_rust::{Hint, Notification, Urgency};
     let mut n = Notification::new();
     n.appname("Archiv")
@@ -562,12 +567,39 @@ fn os_notify(_app: &AppHandle, title: &str, body: &str, icon: Option<&Path>) -> 
         )))
         .hint(Hint::Urgency(Urgency::Normal))
         .hint(Hint::Category("im.received".into()));
+    if account.is_some() {
+        // Mako/GNOME/KDE invoke the default action on a body click. Keep the
+        // action label untranslated only when a daemon shows action buttons.
+        n.action("default", tr("Abrir").as_ref());
+    }
     match icon {
         Some(p) => n.icon(&p.to_string_lossy()),
         None => n.auto_icon(),
     };
     match n.show() {
-        Ok(_) => true,
+        Ok(handle) => {
+            if let Some(label) = account {
+                let app = app.clone();
+                let label = label.to_string();
+                std::thread::spawn(move || {
+                    handle.wait_for_action(move |action| {
+                        if action != "default" {
+                            return;
+                        }
+                        let ui = app.clone();
+                        let label = label.clone();
+                        let _ = app.run_on_main_thread(move || {
+                            if crate::lock::is_unlocked(&ui) {
+                                crate::window::show_account(&ui, &label);
+                            } else {
+                                crate::lock::show_lock_window(&ui);
+                            }
+                        });
+                    });
+                });
+            }
+            true
+        }
         Err(e) => {
             crate::dlog::log(&format!("notification: desktop service refused it ({e})"));
             false
@@ -577,7 +609,13 @@ fn os_notify(_app: &AppHandle, title: &str, body: &str, icon: Option<&Path>) -> 
 
 /// macOS: the notification plugin.
 #[cfg(target_os = "macos")]
-fn os_notify(app: &AppHandle, title: &str, body: &str, icon: Option<&Path>) -> bool {
+fn os_notify(
+    app: &AppHandle,
+    title: &str,
+    body: &str,
+    icon: Option<&Path>,
+    _account: Option<&str>,
+) -> bool {
     use tauri_plugin_notification::NotificationExt;
     let mut b = app.notification().builder().title(title).body(body);
     if let Some(p) = icon {

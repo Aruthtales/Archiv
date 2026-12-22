@@ -168,11 +168,6 @@ pub fn report_integration(
             ));
         }
     }
-    if loaded {
-        // The first chat list is on screen: start the staggered accounts.
-        let ui = app.clone();
-        let _ = app.run_on_main_thread(move || crate::window::open_deferred_accounts(&ui));
-    }
     Ok(())
 }
 #[derive(Deserialize)]

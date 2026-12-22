@@ -22,8 +22,10 @@ function harness({ origin = "https://web.telegram.org" } = {}) {
     addEventListener() {},
     querySelector(sel) { return sel === "title" ? {} : null; },
   };
+  const listeners = {};
   const window = {
     location: { origin },
+    addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
     __TAURI__: {
       core: {
         invoke(cmd, args) { calls.push({ cmd, args }); return Promise.resolve(); },
@@ -44,7 +46,7 @@ function harness({ origin = "https://web.telegram.org" } = {}) {
     Object,
   };
   vm.runInNewContext(script, ctx);
-  return { window, document, navigator, calls, observers };
+  return { window, document, navigator, calls, observers, listeners };
 }
 
 test("does nothing outside web.telegram.org", () => {
@@ -90,6 +92,17 @@ test("media notification labels are localized for Indonesian", () => {
   new h.window.Notification("nexora", { body: "Photo" });
   const n = h.calls.filter((c) => c.cmd === "notify").at(-1);
   assert.equal(n.args.body, "Foto");
+});
+test("keyboard shortcuts switch tabs", () => {
+  const h = harness();
+  let prevented = 0;
+  const ev = (key, extra = {}) => ({ key, ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, defaultPrevented: false, preventDefault() { prevented++; }, stopPropagation() {}, ...extra });
+  for (const fn of h.listeners.keydown || []) fn(ev("2"));
+  for (const fn of h.listeners.keydown || []) fn(ev("Tab"));
+  for (const fn of h.listeners.keydown || []) fn(ev("Tab", { shiftKey: true }));
+  const tabs = h.calls.filter((c) => c.cmd === "switch_tab");
+  assert.equal(JSON.stringify(tabs.map((c) => c.args)), JSON.stringify([{ index: 1 }, { delta: 1 }, { delta: -1 }]));
+  assert.equal(prevented, 3);
 });
 test("unread title change reaches set_unread", () => {
   const h = harness();

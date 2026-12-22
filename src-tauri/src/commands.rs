@@ -818,6 +818,54 @@ pub async fn switch_account(
     Ok(())
 }
 
+/// Switch to a tab/account by 0-based index (`Ctrl+1..9`) or relative step
+/// (`Ctrl+Tab` / `Ctrl+Shift+Tab`). Remote pages may call this: it only
+/// changes which account view is shown and never exposes account data.
+#[tauri::command]
+pub async fn switch_tab(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    index: Option<usize>,
+    delta: Option<i32>,
+) -> Result<(), String> {
+    if crate::integration::remote(&window).is_err() && !crate::integration::trusted_local(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let f = accounts::load(&app);
+    let mut list = f.accounts.clone();
+    list.sort_by_key(|a| a.order);
+    if list.is_empty() {
+        return Ok(());
+    }
+    let target = if let Some(i) = index {
+        list.get(i).cloned()
+    } else if let Some(d) = delta {
+        let current = crate::sessions::selected(&app, "main")
+            .and_then(|l| accounts::id_from_label(&l).map(str::to_owned))
+            .or_else(|| accounts::id_from_label(window.label()).map(str::to_owned));
+        let pos = current
+            .and_then(|id| list.iter().position(|a| a.id == id))
+            .unwrap_or(0) as i32;
+        let n = list.len() as i32;
+        Some(list[(((pos + d) % n + n) % n) as usize].clone())
+    } else {
+        None
+    };
+    if let Some(acct) = target {
+        let label = accounts::window_label(&acct);
+        if app.get_webview(&label).is_none() {
+            crate::window::open_account_window(&app, &acct, true).map_err(|e| e.to_string())?;
+        }
+        crate::window::show_account(&app, &label);
+        #[cfg(not(windows))]
+        if let Some(active) = app.try_state::<ActiveAccount>() {
+            *crate::lock::guard(&active) = label;
+        }
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn list_accounts(
     window: tauri::Webview,

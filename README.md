@@ -17,9 +17,10 @@ bundled browser engine, no protocol reimplementation, no telemetry.
 | WhatsApp Web | Works (inherited from whatRust) |
 | Telegram Web | Works (M3; Linux calls unsupported) |
 | UI | Service menu with separate WhatsApp and Telegram pages |
-| Accounts | Multiple accounts per service, isolated profiles, in-page switcher |
+| Accounts | Multiple accounts per service, isolated profiles, lazy-loaded pages |
+| Tabs | Chrome-like account tabs with unread badges; `Ctrl+1..9`, `Ctrl+Tab` |
+| Notifications | Native per account, privacy masking, click focuses the account |
 | Privacy blur | WhatsApp + Telegram: chat, search results, previews, media, names, avatars; toggle `Ctrl+Shift+P` |
-| Notifications | Native per account, privacy masking, Telegram media labels |
 | Languages | Indonesian, English, Portuguese, Spanish, Arabic |
 | Platforms | Linux, Windows, macOS |
 | Arch Linux | PKGBUILD in `packaging/arch/` |
@@ -31,7 +32,10 @@ an optional later experiment.
 
 ### Highlights
 
-- Switch between WhatsApp and Telegram from the header account menu or tray.
+- Switch between WhatsApp and Telegram from the Chrome-like tab bar, tray, or
+  keyboard (`Ctrl+1..9`, `Ctrl+Tab`).
+- Lazy loading: only the startup account loads at launch; other services open
+  (and reconnect) the first time you select their tab, saving RAM.
 - Add accounts per service in Settings; each account gets its own cookie and
   storage profile.
 - Privacy blur works on both services, including search results; when enabled,

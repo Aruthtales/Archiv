@@ -18,7 +18,7 @@ const PAGE: &str = "https://web.whatsapp.com/";
 const TG_PAGE: &str = "https://web.telegram.org/a/";
 
 /// The commands the Telegram page's telegram-bridge.js needs.
-const TG_COMMANDS: &[&str] = &["notify", "set_unread", "dlog"];
+const TG_COMMANDS: &[&str] = &["notify", "set_unread", "dlog", "switch_tab"];
 
 /// The commands the WhatsApp page's bridge.js needs.
 const PAGE_COMMANDS: &[&str] = &[
@@ -30,6 +30,7 @@ const PAGE_COMMANDS: &[&str] = &[
     "reveal_download",
     "switcher_accounts",
     "switch_account",
+    "switch_tab",
     "zoom_step",
     "paste_clipboard",
 ];

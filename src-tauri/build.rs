@@ -29,6 +29,7 @@ fn main() {
             "reveal_download",
             "switcher_accounts",
             "switch_account",
+            "switch_tab",
             "zoom_step",
             "paste_clipboard",
             // settings window
