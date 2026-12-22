@@ -16,7 +16,7 @@ function check(name, fn) {
 }
 
 // Text that is the same in both languages, or a proper name.
-const SAME = new Set(["Archiv", "WhatsApp", "OK", "Português (Brasil)", "English", "Español", "العربية", "Bahasa Indonesia", "⇄", "⋮", "⚙",
+const SAME = new Set(["Archiv", "WhatsApp", "Telegram", "OK", "Português (Brasil)", "English", "Español", "العربية", "Bahasa Indonesia", "⇄", "⋮", "⚙",
   "CmdOrCtrl+Shift+W", "CmdOrCtrl+Shift+B", "Cmd/Ctrl+Shift+W", "Cmd/Ctrl+Shift+B", "archiv --toggle", "Esc", "SOCKS5", "HTTP", "127.0.0.1", "1080"]);
 
 function visibleTexts(html) {

@@ -9,12 +9,15 @@ function plusIcon(){const svg=document.createElementNS("http://www.w3.org/2000/s
 // that opens Settings, where accounts are created. The grid wraps.
 function drawCards(list,current){
   cards.replaceChildren();
+  const multi=list.some(a=>a.service!==list[0]?.service);
   for(const a of Profiles.sorted(list)){
     const li=el("li"),b=el("button","card");b.type="button";b.dataset.id=a.id;
     if(a.id===current)b.setAttribute("aria-current","true");
     const avatar=el("span","avatar");
     if(a.photo){const img=el("img");img.src=a.photo;img.alt="";avatar.appendChild(img);}else avatar.textContent=Profiles.initial(a.name);
     b.append(avatar,el("span","card-name",a.name));
+    const svc=a.service==="telegram"?"Telegram":"WhatsApp";
+    if(a.name!==svc&&(a.service==="telegram"||multi))b.appendChild(el("span","card-sub",svc));
     if(a.is_default)b.appendChild(el("span","card-sub","Conta inicial"));
     const count=Profiles.badgeText(a.unread);
     if(count){const badge=el("span","count",count);badge.setAttribute("aria-hidden","true");b.appendChild(badge);}
@@ -33,8 +36,9 @@ window.refresh=async(currentId)=>{
   if(busy)return;busy=true;
   try{
     const list=await invoke("list_accounts"),previous=select.value;
+    const multi=list.some(a=>a.service!==list[0]?.service);
     select.replaceChildren();
-    for(const a of list){const option=document.createElement("option");option.value=a.id;option.textContent=a.name+(a.unread?" · "+a.unread:"");select.appendChild(option);}
+    for(const a of list){const svc=a.service==="telegram"?"Telegram":"WhatsApp";const label=multi?(a.name===svc?svc:svc+" · "+a.name):a.name;const option=document.createElement("option");option.value=a.id;option.textContent=label+(a.unread?" · "+a.unread:"");select.appendChild(option);}
     const chosen=activeId||previous||list.find(a=>a.is_default)?.id;
     if(list.some(a=>a.id===chosen))select.value=chosen;
     fitSelectedName();

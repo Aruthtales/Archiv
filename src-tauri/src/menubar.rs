@@ -193,9 +193,7 @@ mod imp {
         }
         let mut accounts = crate::accounts::load(app).accounts;
         accounts.sort_by_key(|a| a.order);
-        accounts
-            .first()
-            .map(|a| crate::accounts::window_label(&a.id))
+        accounts.first().map(crate::accounts::window_label)
     }
 
     /// The account's window, created hidden if it does not exist. Built by
@@ -432,14 +430,16 @@ mod imp {
             return; // macOS < 14: a hidden webview would be suspended
         }
         for a in crate::accounts::load(app).accounts {
-            let label = crate::accounts::window_label(&a.id);
+            let label = crate::accounts::window_label(&a);
             if app.get_webview_window(&label).is_none() {
                 let _ = crate::window::open_account_window(app, &a, true);
             }
         }
         let presented = presented();
         for (label, win) in app.webview_windows() {
-            if label.starts_with("wa-") && Some(label.as_str()) != presented.as_deref() {
+            if crate::accounts::is_account_label(&label)
+                && Some(label.as_str()) != presented.as_deref()
+            {
                 let pos = win.outer_position().unwrap_or_default();
                 let size = win.inner_size().unwrap_or_default();
                 with_restyled(|m| {

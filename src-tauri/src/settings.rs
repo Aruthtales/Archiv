@@ -126,7 +126,7 @@ impl Default for Settings {
             respect_muted: true,
             suppress_web_notification_sounds: false,
             menubar_only: false,
-            single_window: false,
+            single_window: true,
             hide_dock_icon: false,
             zoom: 1.0,
             menu_bar_icon: true,
@@ -470,7 +470,7 @@ pub fn apply(app: &AppHandle, s: &Settings) -> Option<String> {
             // Leaving menu-bar-only mode: reopen missing windows and show the
             // active one, so the app is never left with no visible window.
             for a in crate::accounts::load(app).accounts {
-                let label = crate::accounts::window_label(&a.id);
+                let label = crate::accounts::window_label(&a);
                 if app.get_webview_window(&label).is_none() {
                     let _ = crate::window::open_account_window(app, &a, true);
                 }

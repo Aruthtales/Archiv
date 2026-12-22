@@ -65,14 +65,14 @@ pub fn start(app: &AppHandle) {
             let f = crate::accounts::load(&app);
             let a = &f.accounts[0];
             let b = &f.accounts[1];
-            let label = crate::accounts::window_label(&a.id);
+            let label = crate::accounts::window_label(&a);
             let startup_hidden = crate::settings::start_hidden(
                 crate::settings::load(&app).start_minimized,
                 &std::env::args().collect::<Vec<_>>(),
             );
             result.push(json!({"test":"startup_visibility_matches_explicit_foreground_request","pass":app.get_window("main").unwrap().is_visible().unwrap_or(false)!=startup_hidden}));
             crate::dlog::log("smoke: two_live_profiles");
-            result.push(json!({"test":"two_live_profiles","pass":app.get_webview(&label).is_some()&&app.get_webview(&crate::accounts::window_label(&b.id)).is_some()}));
+            result.push(json!({"test":"two_live_profiles","pass":app.get_webview(&label).is_some()&&app.get_webview(&crate::accounts::window_label(&b)).is_some()}));
             // Reproduce the installed-app regression: the page reports no
             // anchor while loading/QR login, then mounts/unmounts its header.
             crate::sessions::activate(&app, &label);
@@ -127,7 +127,7 @@ pub fn start(app: &AppHandle) {
             crate::sessions::attach(&app, &a.id)?;
             crate::dlog::log("smoke: reattach_preserves_view");
             result.push(json!({"test":"reattach_preserves_view","pass":app.get_webview(&label).unwrap().window().label()=="main"&&eval(&app,&label,"window.__archivSmokeToken==='same-live-view'")?=="true"}));
-            let second_label = crate::accounts::window_label(&b.id);
+            let second_label = crate::accounts::window_label(&b);
             crate::sessions::activate(&app, &label);
             eval(
                 &app,
@@ -153,7 +153,7 @@ pub fn start(app: &AppHandle) {
                 crate::sessions::detach(&app, &b.id)?;
                 crate::sessions::schedule_layout(&app, &format!("detached-{}", b.id));
                 crate::sessions::attach(&app, &b.id)?;
-                let target = crate::accounts::window_label(&b.id);
+                let target = crate::accounts::window_label(&b);
                 if eval(&app, &target, "2+2")? != "4" {
                     return Err(format!("reparent/layout circular wait at cycle {cycle}"));
                 }
@@ -204,7 +204,7 @@ pub fn start(app: &AppHandle) {
                 let h1 = app.clone();
                 let l1 = label.clone();
                 let h2 = app.clone();
-                let l2 = crate::accounts::window_label(&f.accounts[1].id);
+                let l2 = crate::accounts::window_label(&f.accounts[1]);
                 let first = std::thread::spawn(move || crate::sessions::activate(&h1, &l1));
                 let second = std::thread::spawn(move || crate::sessions::activate(&h2, &l2));
                 first.join().map_err(|_| "activation worker failed")?;
@@ -220,11 +220,11 @@ pub fn start(app: &AppHandle) {
             crate::dlog::log("smoke: rapid_account_switch_identity_consistent");
             result.push(json!({"test":"rapid_account_switch_identity_consistent","pass":crate::sessions::selected(&app,"main").as_deref()==Some(label.as_str())&&global_active==label&&app.get_window("main").unwrap().title().map_err(|e|e.to_string())?.ends_with(&a.name)}));
             crate::dlog::log("smoke: rapid_account_switch_exactly_one_visible");
-            result.push(json!({"test":"rapid_account_switch_exactly_one_visible","pass":visible(&app,&label)?&&!visible(&app,&crate::accounts::window_label(&f.accounts[1].id))?}));
+            result.push(json!({"test":"rapid_account_switch_exactly_one_visible","pass":visible(&app,&label)?&&!visible(&app,&crate::accounts::window_label(&f.accounts[1]))?}));
             for (test, target, hide) in [
                 (
                     "first_switch_background_viewport",
-                    crate::accounts::window_label(&f.accounts[1].id),
+                    crate::accounts::window_label(&f.accounts[1]),
                     false,
                 ),
                 ("single_activation_restores_viewport", label.clone(), true),
@@ -333,7 +333,7 @@ pub fn start(app: &AppHandle) {
             result.push(json!({"test":"restored_document_is_visible","pass":wait_until(||eval(&app,&label,"!document.hidden").ok().as_deref()==Some("true"))}));
             for step in 0..12 {
                 eval(&app,&label,"window.__closeStress=new Notification('Teste de encerramento',{body:'Evento sintético para verificar a interface.'});window.__closeStress.close();window.__TAURI__.core.invoke('set_unread',{title:'WhatsApp',settled:true});true")?;
-                crate::sessions::activate(&app, &crate::accounts::window_label(&b.id));
+                crate::sessions::activate(&app, &crate::accounts::window_label(&b));
                 crate::sessions::open_panel(&app, Some("main")).map_err(|e| e.to_string())?;
                 crate::sessions::close_panel(&app);
                 crate::sessions::activate(&app, &label);
@@ -375,7 +375,7 @@ pub fn start(app: &AppHandle) {
             crate::dlog::log("smoke: lock_hides_all_hosts");
             result.push(json!({"test":"lock_hides_all_hosts","pass":!app.get_window("main").unwrap().is_visible().unwrap_or(true)&&!app.get_window(&format!("detached-{}",b.id)).unwrap().is_visible().unwrap_or(true)}));
             crate::lock::lock_now(&app); // Repeated lock must preserve the hidden-host list.
-            let target = crate::accounts::window_label(&b.id);
+            let target = crate::accounts::window_label(&b);
             crate::sessions::activate(&app, &target);
             crate::sessions::open_panel(&app, Some("main")).map_err(|e| e.to_string())?;
             eval(&app, &label, "true")?;

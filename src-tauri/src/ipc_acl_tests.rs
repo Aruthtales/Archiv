@@ -15,6 +15,10 @@ use tauri::webview::InvokeRequest;
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 const PAGE: &str = "https://web.whatsapp.com/";
+const TG_PAGE: &str = "https://web.telegram.org/a/";
+
+/// The commands the Telegram page's telegram-bridge.js needs.
+const TG_COMMANDS: &[&str] = &["notify", "set_unread", "dlog"];
 
 /// The commands the WhatsApp page's bridge.js needs.
 const PAGE_COMMANDS: &[&str] = &[
@@ -252,4 +256,105 @@ fn local_windows_keep_exactly_their_own_commands() {
             "lock must not reach {cmd}"
         );
     }
+}
+
+#[test]
+fn the_telegram_page_reaches_only_its_bridge_commands() {
+    let app = app();
+    for label in ["tg-default", "tg-acct-3"] {
+        for cmd in TG_COMMANDS {
+            assert!(
+                allowed(&app, label, TG_PAGE, cmd),
+                "{label} must be allowed {cmd}"
+            );
+        }
+        for cmd in SETTINGS_COMMANDS.iter().chain(LOCK_COMMANDS).chain(&[
+            "open_settings",
+            "switcher_accounts",
+            "switch_account",
+            "zoom_step",
+            "paste_clipboard",
+            "open_download",
+            "reveal_download",
+            "integration_state",
+            "plugin:notification|notify",
+        ]) {
+            assert!(
+                !allowed(&app, label, TG_PAGE, cmd),
+                "the Telegram page must not reach {cmd}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_telegram_capability_keeps_a_tg_label_glob() {
+    let manifest = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/capabilities/remote-telegram.json"
+    );
+    let capability: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(manifest).unwrap()).unwrap();
+    let webviews = capability["webviews"]
+        .as_array()
+        .expect("remote-telegram.json must list `webviews`");
+    assert!(
+        webviews
+            .iter()
+            .filter_map(|w| w.as_str())
+            .any(|w| w.starts_with("tg-") && w.ends_with('*')),
+        "the `webviews` field must keep a `tg-*` glob: {webviews:?}"
+    );
+    let urls = capability["remote"]["urls"]
+        .as_array()
+        .expect("remote-telegram.json must list remote urls");
+    assert_eq!(urls.len(), 1, "one service origin per capability: {urls:?}");
+    assert_eq!(urls[0].as_str(), Some("https://web.telegram.org/*"));
+}
+
+#[test]
+fn remote_origins_are_not_interchangeable() {
+    let app = app();
+    // A wa-* window on Telegram's origin and a tg-* window on WhatsApp's origin
+    // are both refused, as is any other site.
+    assert!(!allowed(&app, "wa-default", TG_PAGE, "notify"));
+    assert!(!allowed(&app, "tg-default", PAGE, "notify"));
+    assert!(!allowed(
+        &app,
+        "tg-default",
+        "https://evil.example/",
+        "notify"
+    ));
+    assert!(!allowed(
+        &app,
+        "tg-default",
+        "https://web.telegram.org.evil.example/a/",
+        "notify"
+    ));
+}
+
+#[test]
+fn the_telegram_notification_permission_query_is_answered() {
+    let app = app();
+    let window = WebviewWindowBuilder::new(
+        &app,
+        "tg-default",
+        WebviewUrl::External(TG_PAGE.parse().unwrap()),
+    )
+    .build()
+    .unwrap();
+    let request = InvokeRequest {
+        cmd: "plugin:notification|is_permission_granted".into(),
+        callback: CallbackFn(0),
+        error: CallbackFn(1),
+        url: TG_PAGE.parse().unwrap(),
+        body: InvokeBody::default(),
+        headers: Default::default(),
+        invoke_key: INVOKE_KEY.to_string(),
+    };
+    let err = get_ipc_response(&window, request).unwrap_err().to_string();
+    assert!(
+        !err.contains("not allowed"),
+        "the ACL must let it through: {err}"
+    );
 }

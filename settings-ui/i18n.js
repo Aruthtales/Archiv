@@ -35,6 +35,7 @@
     "Diagnóstico": "Diagnostics",
     // accounts
     "Conta ao iniciar": "Account on startup",
+    "Serviço": "Service",
     "Nome da nova conta": "New account name",
     "Adicionar": "Add",
     "Múltiplas contas exigem macOS 14 ou superior.": "Multiple accounts require macOS 14 or later.",
@@ -269,6 +270,7 @@
     "conversas não lidas": "unread chats",
     "Abrir o menu do Archiv": "Open the Archiv menu",
     "Toque em uma conta para abrir o WhatsApp dela.": "Pick an account to open its WhatsApp.",
+    "Toque em uma conta para abrir a página dela.": "Pick an account to open its page.",
     "Gerencie suas contas nas configurações.": "Manage your accounts in Settings.",
     "Registrar atividade": "Record activity",
     "Desative para pausar: novos eventos não aparecem aqui. O registro volta a vazio ao reiniciar o Archiv.": "Turn off to pause: new events do not appear here. The log starts empty again when Archiv restarts.",
@@ -314,8 +316,10 @@
     "Controles do Archiv": "Archiv controls",
     "Configurações do Archiv": "Archiv settings",
     "Trocar conta do WhatsApp": "Switch WhatsApp account",
+    "Trocar conta": "Switch account",
     "Escolha uma conta para continuar": "Choose an account to continue",
     "Use o seletor acima para abrir um WhatsApp ou as configurações para gerenciar suas contas.": "Use the selector above to open a WhatsApp, or settings to manage your accounts.",
+    "Use o seletor acima para abrir uma conta ou as configurações para gerenciar suas contas.": "Use the selector above to open an account, or settings to manage your accounts.",
     // lock screen
     "Digite sua senha para acessar suas contas do WhatsApp.": "Enter your password to access your WhatsApp accounts.",
     "Digite sua senha": "Enter your password",

@@ -26,10 +26,12 @@ below. If a change needs to break one, stop and get explicit approval first.
 ## 3. Invariants (must hold in every change)
 
 1. **One origin allowlist per remote service.** A remote capability file lists
-   only that service's HTTPS origins. Today `capabilities/main-remote.json`
-   allows `https://web.whatsapp.com/*` for `wa-*` webviews and nothing else.
-   Telegram gets its own capability file with `https://web.telegram.org/*` and
-   `tg-*` webviews. Never combine both origins in one capability.
+   only that service's HTTPS origins and only its bridge's commands.
+   `capabilities/main-remote.json` allows `https://web.whatsapp.com/*` for
+   `wa-*` webviews; `capabilities/remote-telegram.json` allows
+   `https://web.telegram.org/*` for `tg-*` webviews. Never combine both origins
+   in one capability. `integration::remote` also checks the label's service
+   against the exact page origin.
 2. **No `core:default` on remote webviews.** Remote pages get only the specific
    commands their bridge needs. Local windows (settings, lock, shell) keep
    their own capabilities. Do not broaden a remote capability to make a feature

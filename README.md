@@ -15,7 +15,7 @@ bundled browser engine, no protocol reimplementation, no telemetry.
 |---|---|
 | Base | whatRust v0.7.1, rebranded to Archiv |
 | WhatsApp Web | Works (inherited from whatRust) |
-| Telegram Web | Planned (milestone M2-M3) |
+| Telegram Web | Works (M3; Linux calls unsupported) |
 | UI | Service menu with separate WhatsApp and Telegram pages |
 | Platforms | Linux, Windows, macOS |
 | Calls on Linux | Not supported (WebKitGTK limitation) |

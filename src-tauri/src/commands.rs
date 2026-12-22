@@ -8,11 +8,11 @@ use crate::settings::Settings;
 use serde::Serialize;
 use tauri::Manager;
 
-/// Account-management commands must NOT be reachable from a remote WhatsApp page.
-/// Account windows carry the `wa-<id>` label; the trusted local `settings` window
-/// does not. Tauri injects the calling `window`; the remote page cannot forge its
-/// label. WhatsApp pages keep `notify`/`set_unread` (they need them) but are denied
-/// every account-management command.
+/// Account-management commands must NOT be reachable from a remote service page.
+/// Account windows carry a `wa-<id>` or `tg-<id>` label; the trusted local
+/// `settings` window does not. Tauri injects the calling `window`; the remote
+/// page cannot forge its label. Remote pages keep `notify`/`set_unread` (they
+/// need them) but are denied every account-management command.
 fn is_remote(window: &tauri::Webview) -> bool {
     is_remote_label(window.label()) || !crate::integration::trusted_local(window)
 }
@@ -20,7 +20,7 @@ fn is_remote(window: &tauri::Webview) -> bool {
 /// Pure predicate behind `is_remote`, broken out so it can be unit-tested without a
 /// live `tauri::Webview`.
 fn is_remote_label(label: &str) -> bool {
-    label.starts_with("wa-")
+    accounts::is_account_label(label)
 }
 
 /// `icon` is the sender's picture as a small base64 PNG (bridge.js), when
@@ -276,6 +276,9 @@ struct BackupAccount {
     id: String,
     name: String,
     order: u32,
+    /// Older backups lack this field and restore as WhatsApp.
+    #[serde(default)]
+    service: accounts::Service,
 }
 const BACKUP_APP: &str = "Archiv";
 const BACKUP_MAX_BYTES: u64 = 1 << 20;
@@ -300,6 +303,7 @@ pub async fn export_backup(window: tauri::Webview, app: tauri::AppHandle) -> Res
                 id: a.id.clone(),
                 name: a.name.clone(),
                 order: a.order,
+                service: a.service,
             })
             .collect(),
         startup_account: f.startup_account.clone(),
@@ -352,7 +356,7 @@ fn merge_backup(
             a.id
         } else {
             added += 1;
-            accounts::add(f, &name).id
+            accounts::add(f, &name, a.service).id
         };
         if !order.contains(&id) {
             order.push(id);
@@ -692,6 +696,7 @@ pub async fn open_settings(window: tauri::Webview, app: tauri::AppHandle) -> Res
 pub struct AccountView {
     pub id: String,
     pub name: String,
+    pub service: accounts::Service,
     pub order: u32,
     pub unread: u32,
     pub open: bool,
@@ -713,12 +718,13 @@ fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
         .map(|a| AccountView {
             id: a.id.clone(),
             name: a.name.clone(),
+            service: a.service,
             order: a.order,
             unread: crate::unread::visible(map.get(&a.id).copied().unwrap_or(0)),
-            open: app.get_webview(&accounts::window_label(&a.id)).is_some(),
+            open: app.get_webview(&accounts::window_label(a)).is_some(),
             detached: cfg!(windows)
                 && app
-                    .get_webview(&accounts::window_label(&a.id))
+                    .get_webview(&accounts::window_label(a))
                     .is_some_and(|v| v.window().label().starts_with("detached-")),
             is_default: accounts::startup_account(&f).is_some_and(|startup| startup.id == a.id),
             photo: crate::accountphoto::data_url(app, &a.id),
@@ -745,8 +751,10 @@ pub fn switcher_accounts(
 ) -> Result<Vec<SwitcherAccount>, String> {
     crate::integration::remote(&window)?;
     lock::require_unlocked(&app)?;
+    let service = accounts::service_from_label(window.label());
     Ok(account_views(&app)
         .into_iter()
+        .filter(|account| Some(account.service) == service)
         .map(|account| SwitcherAccount {
             id: account.id,
             name: account.name,
@@ -790,16 +798,22 @@ pub async fn switch_account(
     lock::require_unlocked(&app)?;
     let _guard = accounts::lock_mutations();
     let f = accounts::load(&app);
-    let Some(acct) = f.accounts.iter().find(|a| a.id == id) else {
+    let caller_service = accounts::service_from_label(window.label());
+    let Some(acct) = f
+        .accounts
+        .iter()
+        .find(|a| a.id == id && Some(a.service) == caller_service)
+    else {
         return Err(tr("Conta não encontrada").into());
     };
-    if app.get_webview(&accounts::window_label(&acct.id)).is_none() {
+    let label = accounts::window_label(acct);
+    if app.get_webview(&label).is_none() {
         crate::window::open_account_window(&app, acct, false).map_err(|e| e.to_string())?;
     }
-    crate::window::show_account(&app, &accounts::window_label(&acct.id));
+    crate::window::show_account(&app, &label);
     #[cfg(not(windows))]
     if let Some(active) = app.try_state::<ActiveAccount>() {
-        *crate::lock::guard(&active) = accounts::window_label(&acct.id);
+        *crate::lock::guard(&active) = label;
     }
     Ok(())
 }
@@ -837,6 +851,7 @@ pub async fn add_account(
     window: tauri::Webview,
     app: tauri::AppHandle,
     name: String,
+    service: Option<accounts::Service>,
 ) -> Result<AccountView, String> {
     if is_remote(&window) {
         return Err("forbidden".into());
@@ -852,7 +867,7 @@ pub async fn add_account(
 
     let _guard = accounts::lock_mutations();
     let mut f = accounts::load(&app);
-    let acct = accounts::add(&mut f, name);
+    let acct = accounts::add(&mut f, name, service.unwrap_or_default());
     accounts::save(&app, &f).map_err(|e| e.to_string())?;
 
     // In menu-bar-only mode the window is created hidden and presented as a
@@ -875,13 +890,14 @@ pub async fn add_account(
     // Opens the new account as a panel: also how the user reaches its QR login.
     #[cfg(target_os = "macos")]
     if start_hidden {
-        crate::window::show_account(&app, &accounts::window_label(&acct.id));
+        crate::window::show_account(&app, &accounts::window_label(&acct));
     }
 
     let is_default = accounts::startup_account(&f).is_some_and(|startup| startup.id == acct.id);
     Ok(AccountView {
         id: acct.id,
         name: acct.name,
+        service: acct.service,
         order: acct.order,
         unread: 0,
         open: true,
@@ -908,8 +924,9 @@ pub async fn remove_account(
     let removed = accounts::remove(&mut f, &id)?;
     accounts::save(&app, &f).map_err(|e| e.to_string())?;
 
+    let removed_label = accounts::window_label(&removed);
     // Close the window if open.
-    if let Some(_w) = app.get_webview(&accounts::window_label(&removed.id)) {
+    if let Some(_w) = app.get_webview(&removed_label) {
         let _ = _w.clear_all_browsing_data();
         #[cfg(windows)]
         crate::sessions::remove_view(&app, &removed.id).map_err(|e| e.to_string())?;
@@ -937,9 +954,9 @@ pub async fn remove_account(
     #[cfg(not(windows))]
     if let (false, Some(active)) = (crate::sessions::enabled(), app.try_state::<ActiveAccount>()) {
         let mut label = active.lock().unwrap_or_else(|e| e.into_inner());
-        if *label == accounts::window_label(&removed.id) {
+        if *label == removed_label {
             if let Some(next) = accounts::startup_account(&f) {
-                *label = accounts::window_label(&next.id);
+                *label = accounts::window_label(next);
             }
         }
     }
@@ -1000,7 +1017,10 @@ pub async fn rename_account(
     accounts::rename(&mut f, &id, name)?;
     accounts::save(&app, &f).map_err(|e| e.to_string())?;
 
-    if let Some(w) = app.get_webview(&accounts::window_label(&id)) {
+    let Some(label) = accounts::label_of(&app, &id) else {
+        return Ok(());
+    };
+    if let Some(w) = app.get_webview(&label) {
         #[cfg(windows)]
         let visible_account =
             crate::sessions::selected(&app, w.window().label()).as_deref() == Some(w.label());
@@ -1035,14 +1055,15 @@ pub async fn open_account(
     // Hidden first in menu-bar-only mode: show_account presents it as a
     // panel, and no full-size window flashes in between.
     let start_hidden = crate::menubar::enabled(&app);
-    if app.get_webview(&accounts::window_label(&acct.id)).is_none() {
+    let label = accounts::window_label(acct);
+    if app.get_webview(&label).is_none() {
         crate::window::open_account_window(&app, acct, start_hidden).map_err(|e| e.to_string())?;
     }
-    crate::window::show_account(&app, &accounts::window_label(&acct.id));
+    crate::window::show_account(&app, &label);
     // Track as the active account.
     #[cfg(not(windows))]
     if let Some(active) = app.try_state::<ActiveAccount>() {
-        *crate::lock::guard(&active) = accounts::window_label(&acct.id);
+        *crate::lock::guard(&active) = label;
     }
     Ok(())
 }
@@ -1345,16 +1366,19 @@ mod tests {
                 BackupAccount {
                     id: "acct-9".into(),
                     name: "Work".into(),
+                    service: accounts::Service::WhatsApp,
                     order: 0,
                 },
                 BackupAccount {
                     id: "default".into(),
                     name: "  Home  ".into(),
+                    service: accounts::Service::WhatsApp,
                     order: 1,
                 },
                 BackupAccount {
                     id: "x".into(),
                     name: "   ".into(),
+                    service: accounts::Service::WhatsApp,
                     order: 2,
                 },
             ],
@@ -1367,7 +1391,7 @@ mod tests {
         let mut list = f.accounts.clone();
         list.sort_by_key(|a| a.order);
         let names: Vec<_> = list.iter().map(|a| a.name.as_str()).collect();
-        assert_eq!(names, ["Work", "Home"]);
+        assert_eq!(names, ["Work", "Home", "Telegram"]);
         assert_eq!(f.startup_account.as_deref(), Some("default"));
     }
 
@@ -1392,6 +1416,11 @@ mod tests {
     #[test]
     fn is_remote_wa_acct_is_true() {
         assert!(is_remote_label("wa-acct-2"));
+    }
+
+    #[test]
+    fn is_remote_tg_acct_is_true() {
+        assert!(is_remote_label("tg-acct-3"));
     }
 
     #[test]

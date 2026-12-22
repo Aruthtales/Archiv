@@ -17,7 +17,67 @@ pub fn lock_mutations() -> std::sync::MutexGuard<'static, ()> {
     MUTATIONS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// A single WhatsApp account.
+/// Which web service an account belongs to. The official web client is loaded
+/// in its own webview; Archiv never speaks either chat protocol itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Service {
+    #[default]
+    WhatsApp,
+    Telegram,
+}
+
+impl Service {
+    /// Window-label prefix; also decides which capability file grants IPC.
+    pub fn prefix(self) -> &'static str {
+        match self {
+            Self::WhatsApp => "wa",
+            Self::Telegram => "tg",
+        }
+    }
+
+    /// Product name shown in lists and tray menus.
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Self::WhatsApp => "WhatsApp",
+            Self::Telegram => "Telegram",
+        }
+    }
+
+    /// URL the account webview opens on startup.
+    pub fn start_url(self) -> &'static str {
+        match self {
+            Self::WhatsApp => "https://web.whatsapp.com/",
+            Self::Telegram => "https://web.telegram.org/a/",
+        }
+    }
+
+    /// Exact host the remote page must be on to call IPC.
+    pub fn origin_host(self) -> &'static str {
+        match self {
+            Self::WhatsApp => "web.whatsapp.com",
+            Self::Telegram => "web.telegram.org",
+        }
+    }
+
+    /// Exact-origin check (scheme + host, no suffix matching) for a remote page.
+    pub fn matches_url(self, u: &tauri::Url) -> bool {
+        u.scheme() == "https" && u.host_str() == Some(self.origin_host())
+    }
+
+    /// Service encoded in a window label (`wa-` / `tg-`), if any.
+    pub fn from_label(label: &str) -> Option<Self> {
+        if label.starts_with("wa-") {
+            Some(Self::WhatsApp)
+        } else if label.starts_with("tg-") {
+            Some(Self::Telegram)
+        } else {
+            None
+        }
+    }
+}
+
+/// A single account of one service.
 ///
 /// `store_uuid` is `Some` only for non-default accounts (used on macOS >= 14 as the
 /// `WKWebsiteDataStore` identifier). It is persisted so the identifier is stable
@@ -28,9 +88,13 @@ pub struct Account {
     pub id: String,
     pub name: String,
     pub order: u32,
+    /// Service this account belongs to. Older accounts.json files lack the
+    /// field and read as WhatsApp.
+    #[serde(default)]
+    pub service: Service,
     #[serde(default)]
     pub store_uuid: Option<[u8; 16]>,
-    /// Per-account switch for OS notifications and WhatsApp's alert tones.
+    /// Per-account switch for OS notifications and alert tones.
     /// On by default; files written before it existed read as on.
     #[serde(default = "default_true")]
     pub notifications: bool,
@@ -55,13 +119,24 @@ pub struct AccountsFile {
 impl Default for AccountsFile {
     fn default() -> Self {
         Self {
-            accounts: vec![Account {
-                id: "default".to_string(),
-                name: "WhatsApp".to_string(),
-                order: 0,
-                store_uuid: None,
-                notifications: true,
-            }],
+            accounts: vec![
+                Account {
+                    id: "default".to_string(),
+                    name: "WhatsApp".to_string(),
+                    order: 0,
+                    service: Service::WhatsApp,
+                    store_uuid: None,
+                    notifications: true,
+                },
+                Account {
+                    id: "telegram".to_string(),
+                    name: "Telegram".to_string(),
+                    order: 1,
+                    service: Service::Telegram,
+                    store_uuid: None,
+                    notifications: true,
+                },
+            ],
             next_seq: 1,
             startup_account: None,
         }
@@ -72,9 +147,10 @@ impl Default for AccountsFile {
 // Pure mutations (no I/O) — unit-tested.
 // ---------------------------------------------------------------------------
 
-/// Append a new account. Allocates `acct-{next_seq}`, bumps `next_seq`, places it
-/// after the current highest `order`, and gives it a fresh persisted store UUID.
-pub fn add(f: &mut AccountsFile, name: &str) -> Account {
+/// Append a new account for `service`. Allocates `acct-{next_seq}`, bumps
+/// `next_seq`, places it after the current highest `order`, and gives it a
+/// fresh persisted store UUID.
+pub fn add(f: &mut AccountsFile, name: &str, service: Service) -> Account {
     let id = format!("acct-{}", f.next_seq);
     f.next_seq += 1;
     let order = f
@@ -87,6 +163,7 @@ pub fn add(f: &mut AccountsFile, name: &str) -> Account {
         id,
         name: name.to_string(),
         order,
+        service,
         store_uuid: Some(gen_store_uuid()),
         notifications: true,
     };
@@ -176,14 +253,38 @@ pub fn aggregate_unread(map: &HashMap<String, u32>) -> u32 {
 // Label / path helpers.
 // ---------------------------------------------------------------------------
 
-/// Window label for an account (e.g. `wa-default`).
-pub fn window_label(id: &str) -> String {
-    format!("wa-{id}")
+/// Window label for an account (e.g. `wa-default` or `tg-acct-1`).
+pub fn window_label(account: &Account) -> String {
+    label_for(account.service, &account.id)
+}
+
+/// Window label for a service + account id.
+pub fn label_for(service: Service, id: &str) -> String {
+    format!("{}-{id}", service.prefix())
+}
+
+/// Window label for an account looked up by id, or `None` when the id is gone.
+pub fn label_of(app: &AppHandle, id: &str) -> Option<String> {
+    load(app)
+        .accounts
+        .iter()
+        .find(|a| a.id == id)
+        .map(window_label)
+}
+
+/// Whether a window label belongs to any account webview (`wa-*` or `tg-*`).
+pub fn is_account_label(label: &str) -> bool {
+    Service::from_label(label).is_some()
 }
 
 /// Extract the account id from a window label, or `None` if not an account label.
 pub fn id_from_label(label: &str) -> Option<&str> {
-    label.strip_prefix("wa-")
+    Service::from_label(label).and_then(|s| label.strip_prefix(&format!("{}-", s.prefix())))
+}
+
+/// Service of a window label, or `None` if not an account label.
+pub fn service_from_label(label: &str) -> Option<Service> {
+    Service::from_label(label)
 }
 
 /// The on-disk profile directory for an account (Linux/Windows data_directory).
@@ -264,7 +365,7 @@ mod empty_account_tests {
             next_seq: 7,
             startup_account: Some("gone".into()),
         });
-        assert_eq!(file.accounts.len(), 1);
+        assert_eq!(file.accounts.len(), 2);
         assert_eq!(startup_account(&file).unwrap().id, "default");
         assert_eq!(file.next_seq, 7);
         assert_eq!(file.startup_account, None);
@@ -340,10 +441,10 @@ mod tests {
     #[test]
     fn notifications_switch_is_per_account_and_roundtrips() {
         let mut f = AccountsFile::default();
-        let other = add(&mut f, "Work");
+        let other = add(&mut f, "Work", Service::WhatsApp);
         set_notifications(&mut f, &other.id, false).unwrap();
         assert!(notifications_on(&f, "wa-default"));
-        assert!(!notifications_on(&f, &window_label(&other.id)));
+        assert!(!notifications_on(&f, &window_label(&other)));
         assert!(notifications_on(&f, "wa-unknown"));
         assert!(set_notifications(&mut f, "nope", false).is_err());
         let back: AccountsFile = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
@@ -353,19 +454,30 @@ mod tests {
     #[test]
     fn reorder_requires_an_exact_permutation_without_changing_profiles() {
         let mut f = AccountsFile::default();
-        let other = add(&mut f, "B");
+        let other = add(&mut f, "B", Service::WhatsApp);
         let before = f.clone();
         assert!(reorder(&mut f, &["default".into(), "default".into()]).is_err());
         assert_eq!(f, before);
-        reorder(&mut f, &[other.id.clone(), "default".into()]).unwrap();
+        reorder(
+            &mut f,
+            &[other.id.clone(), "default".into(), "telegram".into()],
+        )
+        .unwrap();
         assert_eq!(startup_account(&f).unwrap().id, other.id);
-        assert_eq!(f.accounts[1].store_uuid, before.accounts[1].store_uuid);
+        let uuid = |file: &AccountsFile, id: &str| {
+            file.accounts
+                .iter()
+                .find(|a| a.id == id)
+                .unwrap()
+                .store_uuid
+        };
+        assert_eq!(uuid(&f, &other.id), uuid(&before, &other.id));
     }
 
     #[test]
     fn startup_preference_survives_roundtrip_without_changing_profile_identity() {
         let mut f = AccountsFile::default();
-        let second = add(&mut f, "Work");
+        let second = add(&mut f, "Work", Service::WhatsApp);
         set_startup_account(&mut f, &second.id).unwrap();
         let restored: AccountsFile =
             serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
@@ -377,7 +489,7 @@ mod tests {
     #[test]
     fn missing_or_stale_startup_preference_uses_ui_order() {
         let mut f = AccountsFile::default();
-        add(&mut f, "Work");
+        add(&mut f, "Work", Service::WhatsApp);
         f.accounts.reverse();
         assert_eq!(startup_account(&f).unwrap().id, "default");
         f.startup_account = Some("removed-id".into());
@@ -387,7 +499,7 @@ mod tests {
     #[test]
     fn removing_preferred_account_selects_remaining_account() {
         let mut f = AccountsFile::default();
-        let second = add(&mut f, "Work");
+        let second = add(&mut f, "Work", Service::WhatsApp);
         set_startup_account(&mut f, &second.id).unwrap();
         remove(&mut f, &second.id).unwrap();
         assert_eq!(startup_account(&f).unwrap().id, "default");
@@ -410,37 +522,44 @@ mod tests {
     }
 
     #[test]
-    fn default_file_has_single_default_account() {
+    fn default_file_has_whatsapp_and_telegram_accounts() {
         let f = AccountsFile::default();
-        assert_eq!(f.accounts.len(), 1);
+        assert_eq!(f.accounts.len(), 2);
         let a = &f.accounts[0];
         assert_eq!(a.id, "default");
         assert_eq!(a.name, "WhatsApp");
+        assert_eq!(a.service, Service::WhatsApp);
         assert_eq!(a.order, 0);
         assert_eq!(a.store_uuid, None);
+        let t = &f.accounts[1];
+        assert_eq!(t.id, "telegram");
+        assert_eq!(t.name, "Telegram");
+        assert_eq!(t.service, Service::Telegram);
+        assert_eq!(t.order, 1);
+        assert_eq!(t.store_uuid, None);
         assert_eq!(f.next_seq, 1);
     }
 
     #[test]
     fn add_increments_seq_and_order() {
         let mut f = AccountsFile::default();
-        let a = add(&mut f, "Work");
+        let a = add(&mut f, "Work", Service::WhatsApp);
         assert_eq!(a.id, "acct-1");
         assert_eq!(a.name, "Work");
-        assert_eq!(a.order, 1);
+        assert_eq!(a.order, 2);
         assert_eq!(f.next_seq, 2);
 
-        let b = add(&mut f, "Personal");
+        let b = add(&mut f, "Personal", Service::WhatsApp);
         assert_eq!(b.id, "acct-2");
-        assert_eq!(b.order, 2);
+        assert_eq!(b.order, 3);
         assert_eq!(f.next_seq, 3);
-        assert_eq!(f.accounts.len(), 3);
+        assert_eq!(f.accounts.len(), 4);
     }
 
     #[test]
     fn added_account_has_non_nil_store_uuid() {
         let mut f = AccountsFile::default();
-        let a = add(&mut f, "Work");
+        let a = add(&mut f, "Work", Service::WhatsApp);
         let uuid = a.store_uuid.expect("non-default account has a store_uuid");
         assert_ne!(uuid, [0u8; 16]);
     }
@@ -463,12 +582,13 @@ mod tests {
     #[test]
     fn remove_works_and_preserves_others() {
         let mut f = AccountsFile::default();
-        let a = add(&mut f, "Work");
-        let _b = add(&mut f, "Personal");
+        let a = add(&mut f, "Work", Service::WhatsApp);
+        let _b = add(&mut f, "Personal", Service::WhatsApp);
         let removed = remove(&mut f, &a.id).unwrap();
         assert_eq!(removed.id, a.id);
-        assert_eq!(f.accounts.len(), 2);
+        assert_eq!(f.accounts.len(), 3);
         assert!(f.accounts.iter().any(|x| x.id == "default"));
+        assert!(f.accounts.iter().any(|x| x.id == "telegram"));
         assert!(f.accounts.iter().any(|x| x.id == "acct-2"));
         assert!(!f.accounts.iter().any(|x| x.id == "acct-1"));
     }
@@ -476,7 +596,8 @@ mod tests {
     #[test]
     fn cannot_remove_last_account() {
         let mut f = AccountsFile::default();
-        let err = remove(&mut f, "default").unwrap_err();
+        remove(&mut f, "default").unwrap();
+        let err = remove(&mut f, "telegram").unwrap_err();
         assert!(err.contains("última conta"));
         assert_eq!(f.accounts.len(), 1);
     }
@@ -484,10 +605,10 @@ mod tests {
     #[test]
     fn remove_unknown_id_is_err() {
         let mut f = AccountsFile::default();
-        add(&mut f, "Work");
+        add(&mut f, "Work", Service::WhatsApp);
         let err = remove(&mut f, "nope").unwrap_err();
         assert!(err.contains("Conta não encontrada"));
-        assert_eq!(f.accounts.len(), 2);
+        assert_eq!(f.accounts.len(), 3);
     }
 
     #[test]
@@ -507,8 +628,8 @@ mod tests {
     #[test]
     fn json_roundtrip() {
         let mut f = AccountsFile::default();
-        add(&mut f, "Work");
-        add(&mut f, "Personal");
+        add(&mut f, "Work", Service::WhatsApp);
+        add(&mut f, "Personal", Service::WhatsApp);
         let json = serde_json::to_string(&f).unwrap();
         let back: AccountsFile = serde_json::from_str(&json).unwrap();
         assert_eq!(f, back);
@@ -542,18 +663,49 @@ mod tests {
 
     #[test]
     fn window_label_format() {
-        assert_eq!(window_label("default"), "wa-default");
-        assert_eq!(window_label("acct-2"), "wa-acct-2");
+        let mut f = AccountsFile::default();
+        assert_eq!(window_label(&f.accounts[0]), "wa-default");
+        let tg = add(&mut f, "Telegram", Service::Telegram);
+        assert_eq!(window_label(&tg), format!("tg-{}", tg.id));
     }
 
     #[test]
     fn id_from_label_round_trips() {
         assert_eq!(id_from_label("wa-default"), Some("default"));
         assert_eq!(id_from_label("wa-acct-2"), Some("acct-2"));
+        assert_eq!(id_from_label("tg-acct-7"), Some("acct-7"));
         assert_eq!(id_from_label("settings"), None);
-        for id in ["default", "acct-7"] {
-            assert_eq!(id_from_label(&window_label(id)), Some(id));
+        for (service, id) in [
+            (Service::WhatsApp, "default"),
+            (Service::WhatsApp, "acct-7"),
+            (Service::Telegram, "acct-8"),
+        ] {
+            let label = label_for(service, id);
+            assert_eq!(id_from_label(&label), Some(id));
+            assert_eq!(service_from_label(&label), Some(service));
         }
+    }
+
+    #[test]
+    fn legacy_accounts_file_reads_as_whatsapp() {
+        let f: AccountsFile = serde_json::from_str(
+            r#"{"accounts":[{"id":"default","name":"WhatsApp","order":0}],"next_seq":1}"#,
+        )
+        .unwrap();
+        assert_eq!(f.accounts[0].service, Service::WhatsApp);
+    }
+
+    #[test]
+    fn telegram_account_roundtrips_with_service() {
+        let mut f = AccountsFile::default();
+        let tg = add(&mut f, "Telegram", Service::Telegram);
+        assert_eq!(tg.service, Service::Telegram);
+        let back: AccountsFile = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+        assert_eq!(back.accounts[1].service, Service::Telegram);
+        assert_eq!(
+            service_from_label(&window_label(&back.accounts[1])),
+            Some(Service::Telegram)
+        );
     }
 
     #[test]

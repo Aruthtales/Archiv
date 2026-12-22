@@ -39,12 +39,12 @@ fn local(v: &Webview, app: &AppHandle) -> Result<(), String> {
     }
     crate::lock::require_unlocked(app)
 }
+/// A remote account webview may call page-adapter commands only from its own
+/// service's exact HTTPS origin. The label prefix picks the service, so a `tg-*`
+/// webview on WhatsApp's origin (or the reverse) is refused.
 pub fn remote(v: &Webview) -> Result<(), String> {
-    if !v.label().starts_with("wa-")
-        || !v
-            .url()
-            .is_ok_and(|u| u.scheme() == "https" && u.host_str() == Some("web.whatsapp.com"))
-    {
+    let service = accounts::service_from_label(v.label()).ok_or_else(|| "forbidden".to_string())?;
+    if !v.url().is_ok_and(|u| service.matches_url(&u)) {
         return Err("forbidden".into());
     }
     Ok(())
@@ -53,6 +53,7 @@ pub fn remote(v: &Webview) -> Result<(), String> {
 pub struct DisplayAccount {
     pub id: String,
     pub name: String,
+    pub service: accounts::Service,
     pub unread: u32,
     pub detached: bool,
     pub is_default: bool,
@@ -66,11 +67,12 @@ pub fn display_accounts(app: &AppHandle) -> Vec<DisplayAccount> {
     list.into_iter()
         .map(|a| DisplayAccount {
             id: a.id.clone(),
-            name: a.name,
+            name: a.name.clone(),
+            service: a.service,
             unread: crate::unread::visible(counts.get(&a.id).copied().unwrap_or(0)),
             detached: cfg!(windows)
                 && app
-                    .get_webview(&accounts::window_label(&a.id))
+                    .get_webview(&accounts::window_label(&a))
                     .is_some_and(|v| v.window().label().starts_with("detached-")),
             is_default: startup.as_deref() == Some(&a.id),
         })
@@ -88,7 +90,11 @@ pub struct BridgeState {
 fn bridge_state(app: &AppHandle, label: &str) -> BridgeState {
     BridgeState {
         accounts: if crate::lock::is_unlocked(app) {
+            let service = accounts::service_from_label(label);
             display_accounts(app)
+                .into_iter()
+                .filter(|a| Some(a.service) == service)
+                .collect()
         } else {
             vec![]
         },
@@ -106,7 +112,7 @@ pub fn integration_state(window: Webview, app: AppHandle) -> Result<BridgeState,
 }
 pub fn broadcast(app: &AppHandle) {
     for (label, v) in app.webviews() {
-        if label.starts_with("wa-") {
+        if accounts::is_account_label(&label) {
             if let Ok(json) = serde_json::to_string(&bridge_state(app, &label)) {
                 let _ = v.eval(format!(
                     "window.__archivState && window.__archivState({json})"
@@ -214,7 +220,7 @@ pub fn report_message_signal(
 }
 #[tauri::command]
 pub async fn open_app_panel(window: Webview, app: AppHandle) -> Result<(), String> {
-    if window.label().starts_with("wa-") {
+    if accounts::is_account_label(window.label()) {
         remote(&window)?;
     } else {
         local(&window, &app)?;
@@ -315,7 +321,7 @@ pub fn notification_diagnostics(window: Webview, app: AppHandle) -> Result<Diagn
             (
                 a.id.clone(),
                 app.state::<notify::Recent>()
-                    .native_ready(&accounts::window_label(&a.id)),
+                    .native_ready(&accounts::label_for(a.service, &a.id)),
             )
         })
         .collect();

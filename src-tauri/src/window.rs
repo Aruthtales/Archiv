@@ -60,6 +60,8 @@ fn safari_ua(macos_major: u64) -> String {
 }
 
 const BRIDGE_JS: &str = include_str!("../resources/bridge.js");
+/// Minimal page adapter for Telegram Web (notifications + unread title).
+const TELEGRAM_BRIDGE_JS: &str = include_str!("../resources/telegram-bridge.js");
 /// Hides WhatsApp's "get the desktop app" prompts (issue #83, upsell.js).
 const UPSELL_JS: &str = include_str!("../resources/upsell.js");
 /// Opens (or closes) the privacy blur panel in an account page (privacy.js).
@@ -99,13 +101,8 @@ pub fn open_deferred_accounts(app: &AppHandle) {
         return;
     }
     for account in &accounts::load(app).accounts {
-        if app
-            .get_webview(&accounts::window_label(&account.id))
-            .is_none()
-            && app
-                .get_webview_window(&accounts::window_label(&account.id))
-                .is_none()
-        {
+        let label = accounts::window_label(account);
+        if app.get_webview(&label).is_none() && app.get_webview_window(&label).is_none() {
             if let Err(e) = open_account_window(app, account, true) {
                 crate::dlog::log(&format!("startup: deferred account failed: {e}"));
             }
@@ -116,7 +113,8 @@ pub fn open_deferred_accounts(app: &AppHandle) {
 
 // Keep navigation, injection and download hooks identical across platform builders.
 macro_rules! account_webview {
-    ($builder:expr, $app:ident, $label:ident) => {
+    ($builder:expr, $app:ident, $label:ident, $service:expr) => {{
+        let service = $service;
         // Proxy (issue #52): every account webview gets the same proxy, so no
         // account bypasses it and WebView2 sees identical browser arguments on
         // every webview that shares an environment.
@@ -157,17 +155,37 @@ macro_rules! account_webview {
                 "window.__archivSound={};",
                 sound_on($app, &$label)
             ))
-            .initialization_script(include_str!("../resources/integration.js"))
-            .initialization_script(BRIDGE_JS)
+            .initialization_script(if service == crate::accounts::Service::WhatsApp {
+                include_str!("../resources/integration.js")
+            } else {
+                ""
+            })
+            .initialization_script(if service == crate::accounts::Service::WhatsApp {
+                BRIDGE_JS
+            } else {
+                TELEGRAM_BRIDGE_JS
+            })
             // Opt-in: block only automatic page chimes, not native OS notifications.
-            .initialization_script(if crate::settings::load($app).suppress_web_notification_sounds {
+            .initialization_script(if service == crate::accounts::Service::WhatsApp
+                && crate::settings::load($app).suppress_web_notification_sounds
+            {
                 include_str!("../resources/suppress-web-notification-sounds.js")
             } else {
                 ""
             })
-            .initialization_script(MEDIA_JS)
-            .initialization_script(include_str!("../resources/privacy.js"))
-            .initialization_script(if crate::settings::load($app).hide_app_banner {
+            .initialization_script(if service == crate::accounts::Service::WhatsApp {
+                MEDIA_JS
+            } else {
+                ""
+            })
+            .initialization_script(if service == crate::accounts::Service::WhatsApp {
+                include_str!("../resources/privacy.js")
+            } else {
+                ""
+            })
+            .initialization_script(if service == crate::accounts::Service::WhatsApp
+                && crate::settings::load($app).hide_app_banner
+            {
                 UPSELL_JS
             } else {
                 ""
@@ -209,7 +227,7 @@ macro_rules! account_webview {
                     }
                     #[cfg(not(windows))]
                     let _ = features;
-                    route_new_window(&app, &label, url);
+                    route_new_window(&app, &label, url, service);
                     tauri::webview::NewWindowResponse::Deny
                 }
             })
@@ -321,7 +339,7 @@ macro_rules! account_webview {
                 }
                 true
             })
-    };
+    }};
 }
 
 /// Toast + system notification after a download ends. `quiet` (the user
@@ -429,7 +447,7 @@ pub(crate) fn build_account_window(
     account: &Account,
     start_hidden: bool,
 ) -> tauri::Result<WebviewWindow> {
-    let label = accounts::window_label(&account.id);
+    let label = accounts::window_label(account);
 
     // Reuse the existing window if it is already open.
     if let Some(w) = app.get_webview_window(&label) {
@@ -437,7 +455,7 @@ pub(crate) fn build_account_window(
     }
     crate::proxy::check_platform(&crate::settings::load(app))?;
 
-    let url = "https://web.whatsapp.com/".parse().expect("valid url");
+    let url = account.service.start_url().parse().expect("valid url");
     let icon = crate::appicon::for_account(app, &account.id);
 
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
@@ -446,7 +464,7 @@ pub(crate) fn build_account_window(
         .min_inner_size(560.0, 480.0)
         .decorations(crate::decorations::show(app))
         .icon(icon.clone())?;
-    let builder = account_webview!(builder, app, label).visible(!start_hidden);
+    let builder = account_webview!(builder, app, label, account.service).visible(!start_hidden);
 
     // macOS: WKWebView can deliver Finder drops directly to WhatsApp's own drop
     // zone. Tauri's handler consumes them before the page sees a drag event, then
@@ -494,7 +512,7 @@ pub(crate) fn build_account_window(
     apply_zoom(&win, crate::settings::load(app).zoom);
     register_focus_listener(app, &win);
     register_drop_handler(&win);
-    enable_webview_media(win.as_ref());
+    enable_webview_media(win.as_ref(), account.service);
     Ok(win)
 }
 
@@ -505,13 +523,13 @@ pub(crate) fn build_account_view(
     parent: &tauri::Window,
     account: &Account,
 ) -> tauri::Result<tauri::Webview> {
-    let label = accounts::window_label(&account.id);
+    let label = accounts::window_label(account);
     crate::proxy::check_platform(&crate::settings::load(app))?;
     let builder = tauri::WebviewBuilder::new(
         &label,
-        WebviewUrl::External("https://web.whatsapp.com/".parse().expect("valid url")),
+        WebviewUrl::External(account.service.start_url().parse().expect("valid url")),
     );
-    let builder = account_webview!(builder, app, label);
+    let builder = account_webview!(builder, app, label, account.service);
     // Windows/macOS let the engine deliver file drops to the page itself. On
     // Linux the page never receives them, so Tauri's handler stays on and
     // `register_view_drop_handler` streams them into the visible account.
@@ -545,7 +563,7 @@ pub(crate) fn build_account_view(
     }
     #[cfg(not(windows))]
     {
-        enable_webview_media(&view);
+        enable_webview_media(&view, account.service);
         #[cfg(target_os = "linux")]
         register_view_drop_handler(app, &view);
     }
@@ -742,7 +760,12 @@ fn open_call_popup(
     .min_inner_size(320.0, 240.0)
     .inner_size(960.0, 640.0)
     .disable_drag_drop_handler();
-    let builder = account_webview!(builder, app, popup_label);
+    let builder = account_webview!(
+        builder,
+        app,
+        popup_label,
+        crate::accounts::Service::WhatsApp
+    );
     // Replaces the macro's `file:` guard, so the decision keeps denying `file:`.
     let reached_whatsapp = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let nav_app = app.clone();
@@ -833,14 +856,17 @@ fn enable_popup_media_windows(webview: tauri::webview::PlatformWebview, _app: Ap
     }
 }
 
-fn route_new_window(app: &AppHandle, label: &str, url: tauri::Url) {
+fn route_new_window(app: &AppHandle, label: &str, url: tauri::Url, service: accounts::Service) {
     match new_window_route(&url) {
-        NewWindowRoute::InApp(target) => {
+        // Only the WhatsApp page opens WhatsApp links in-app; a link clicked in
+        // another service goes to the system browser instead.
+        NewWindowRoute::InApp(target) if service == accounts::Service::WhatsApp => {
             crate::dlog::log("links: WhatsApp link clicked, opening in-app");
             if let Some(w) = app.get_webview(label) {
                 let _ = w.navigate(target);
             }
         }
+        NewWindowRoute::InApp(target) => crate::opener::open_url(app, target),
         NewWindowRoute::External(url) => crate::opener::open_url(app, url),
         NewWindowRoute::Ignore => {
             crate::dlog::log(&format!("links: ignored new window ({})", url.scheme()))
@@ -864,7 +890,7 @@ fn apply_zoom(win: &WebviewWindow, zoom: f64) {
 /// setting takes effect immediately instead of at the next launch.
 pub fn apply_zoom_all(app: &AppHandle, zoom: f64) {
     for a in accounts::load(app).accounts {
-        if let Some(w) = app.get_webview(&accounts::window_label(&a.id)) {
+        if let Some(w) = app.get_webview(&accounts::window_label(&a)) {
             let _ = w.set_zoom(crate::settings::sanitize_zoom(zoom));
         }
     }
@@ -884,7 +910,7 @@ fn sound_on(app: &AppHandle, label: &str) -> bool {
 pub fn apply_notification_sound(app: &AppHandle, global: bool) {
     for a in accounts::load(app).accounts {
         let on = global && a.notifications;
-        if let Some(v) = app.get_webview(&accounts::window_label(&a.id)) {
+        if let Some(v) = app.get_webview(&accounts::window_label(&a)) {
             let _ = v.eval(format!(
                 "window.__archivSetNotificationSound&&window.__archivSetNotificationSound({on});"
             ));
@@ -1690,12 +1716,12 @@ pub fn ensure_isolation_supported() -> Result<(), String> {
 /// system webview no matter what we spoof; WhatsApp's "your browser doesn't
 /// support calling" is, on Linux, literally true. Calls can work on Windows
 /// (WebView2 is Chromium and ships WebRTC).
-fn enable_webview_media(win: &tauri::Webview) {
+fn enable_webview_media(win: &tauri::Webview, service: accounts::Service) {
     #[cfg(target_os = "linux")]
     {
         use webkit2gtk::glib::prelude::ObjectExt;
         use webkit2gtk::{PermissionRequestExt, WebViewExt};
-        let _ = win.with_webview(|webview| {
+        let _ = win.with_webview(move |webview| {
             let wv = webview.inner();
             if let Some(settings) = WebViewExt::settings(&wv) {
                 settings.set_property("enable-media-stream", true);
@@ -1716,23 +1742,25 @@ fn enable_webview_media(win: &tauri::Webview) {
                     settings.set_property("enable-developer-extras", true);
                 }
             }
-            wv.connect_permission_request(|wv, req| {
-                // Grant only to WhatsApp itself; any other page that ends up in
-                // this webview gets nothing.
-                let from_whatsapp = wv
+            wv.connect_permission_request(move |wv, req| {
+                // Grant only to this service's own origin; any other page that
+                // ends up in this webview gets nothing.
+                let from_service = wv
                     .uri()
-                    .is_some_and(|u| u.starts_with("https://web.whatsapp.com/"));
-                if from_whatsapp {
+                    .is_some_and(|u| is_service_origin(&u, service));
+                if from_service {
                     req.allow();
                 } else {
                     req.deny();
                 }
                 true
             });
-            // The initial navigation was issued before this callback ran, i.e.
-            // with the quirked UA still active. Reload once so the session is
-            // consistently Chrome from the very first request WhatsApp sees.
-            wv.reload();
+            // WhatsApp: the initial navigation was issued before this callback
+            // ran, i.e. with the quirked UA still active. Reload once so the
+            // session is consistently Chrome from the very first request.
+            if service == accounts::Service::WhatsApp {
+                wv.reload();
+            }
             crate::dlog::log(
                 "webview: media settings applied, site-specific quirks OFF, reloaded with Chrome UA",
             );
@@ -1812,13 +1840,21 @@ pub fn native_report(app: &AppHandle, id: &str, action: &str) {
 /// it is turned into a Archiv toast (lock-aware, de-duplicated) instead of
 /// WebView2's own popup.
 /// Whether a permission request comes from WhatsApp's own origin.
+/// Whether a permission request comes from the given service's exact origin.
+fn is_service_origin(uri: &str, service: accounts::Service) -> bool {
+    let base = format!("https://{}", service.origin_host());
+    uri == base || uri.starts_with(&format!("{base}/"))
+}
+
+/// Whether a permission request comes from WhatsApp's own origin.
 #[cfg(any(target_os = "windows", test))]
 fn is_whatsapp_origin(uri: &str) -> bool {
-    uri == "https://web.whatsapp.com" || uri.starts_with("https://web.whatsapp.com/")
+    is_service_origin(uri, accounts::Service::WhatsApp)
 }
 
 #[cfg(target_os = "windows")]
 fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle, label: String) {
+    let service = crate::accounts::service_from_label(&label).unwrap_or_default();
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2, ICoreWebView2NotificationReceivedEventArgs,
         ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2_24, COREWEBVIEW2_PERMISSION_KIND,
@@ -1852,7 +1888,7 @@ fn enable_media_windows(webview: tauri::webview::PlatformWebview, app: AppHandle
                     let mut uri = windows_core::PWSTR::null();
                     args.Uri(&mut uri)?;
                     let uri = webview2_com::take_pwstr(uri);
-                    if is_whatsapp_origin(&uri)
+                    if is_service_origin(&uri, service)
                         && (kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE
                             || kind == COREWEBVIEW2_PERMISSION_KIND_CAMERA
                             || kind == COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS)
@@ -2083,7 +2119,7 @@ pub fn show_active(app: &AppHandle) {
     if let Some(label) = app
         .webviews()
         .keys()
-        .find(|l| l.starts_with("wa-"))
+        .find(|l| accounts::is_account_label(l))
         .cloned()
     {
         show_account(app, &label);

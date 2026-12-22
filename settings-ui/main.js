@@ -323,7 +323,7 @@ let accountsBusy = false;
 async function accountAction(action) {
   if (accountsBusy) return;
   accountsBusy = true;
-  document.querySelectorAll('#accounts-list button, .add-row input, .add-row button, #startup_account')
+  document.querySelectorAll('#accounts-list button, .add-row input, .add-row select, .add-row button, #startup_account')
     .forEach(el => { el.disabled = true; });
   const note = document.getElementById('accounts-note');
   note.textContent = 'Aguarde…';
@@ -335,6 +335,7 @@ async function accountAction(action) {
   } finally {
     accountsBusy = false;
     document.getElementById('new_account_name').disabled = false;
+    document.getElementById('new_account_service').disabled = false;
     document.getElementById('add_account').disabled = false;
     document.getElementById('startup_account').disabled = false;
     await loadAccounts();
@@ -434,7 +435,8 @@ function renderAccounts(accounts) {
     const avatar=document.createElement("span");avatar.className="account-avatar";avatar.setAttribute("aria-hidden","true");if(a.photo){const img=document.createElement("img");img.src=a.photo;img.alt="";avatar.classList.add("has-photo");avatar.appendChild(img);}else avatar.textContent=a.name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
     const open=document.createElement("button");open.type="button";open.className="account-open";open.setAttribute("aria-label",t("Abrir {0}",[a.name]));
     const name=document.createElement("span");name.className="acct-name";name.textContent=a.name;
-    const info=document.createElement("span");info.className="acct-subtitle";info.textContent=a.detached?"Em janela separada":a.is_default?"Conta ao iniciar":"WhatsApp";open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));
+    const svc=a.service==="telegram"?"Telegram":"WhatsApp";
+    const info=document.createElement("span");info.className="acct-subtitle";info.textContent=svc+(a.detached?" · "+t("Em janela separada"):a.is_default?" · "+t("Conta ao iniciar"):"");open.append(name,info);open.onclick=()=>accountAction(()=>invoke("open_account",{id:a.id}));
     row.append(avatar,open);
     if(a.unread){const badge=document.createElement("span");badge.className="acct-unread";badge.textContent=a.unread;badge.title=t("{0} conversas não lidas",[a.unread]);row.appendChild(badge);}
     if(a.notifications===false){const off=document.createElement("span");off.className="acct-muted";off.textContent="🔕";off.title=t("Notificações desativadas para esta conta");off.setAttribute("role","img");off.setAttribute("aria-label",off.title);row.appendChild(off);}
@@ -473,10 +475,11 @@ function renderContributors() {
 
 async function addAccount() {
   const input = document.getElementById("new_account_name");
+  const service = document.getElementById("new_account_service").value;
   const name = input.value.trim();
   if (!name || accountsBusy) return;
   await accountAction(async () => {
-    await invoke("add_account", { name });
+    await invoke("add_account", { name, service });
     input.value = "";
   });
 }

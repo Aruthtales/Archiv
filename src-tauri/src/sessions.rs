@@ -37,8 +37,10 @@ pub fn request_startup_picker(on: bool) {
 /// the in-page controls off nothing else can offer the account switcher and
 /// Settings, so the bar is there from the start instead of waiting for a
 /// controls report that settles seconds after the chat list loads (#129).
-fn needs_top_bar(app: &AppHandle, label: &str) -> bool {
-    NO_OVERLAYS.load(Ordering::Relaxed) || crate::lock::guard(&state(app).fallback).contains(label)
+fn needs_top_bar(_app: &AppHandle, _label: &str) -> bool {
+    // Keep the Archiv service/account header visible on every service page, so
+    // switching between WhatsApp and Telegram never depends on an in-page panel.
+    true
 }
 
 /// Windows always uses the single window. Elsewhere it is the value chosen by
@@ -397,13 +399,13 @@ pub fn selected(app: &AppHandle, parent: &str) -> Option<String> {
     }
     app.webviews()
         .into_iter()
-        .find(|(l, v)| l.starts_with("wa-") && v.window().label() == parent)
+        .find(|(l, v)| accounts::is_account_label(l) && v.window().label() == parent)
         .map(|(l, _)| l)
 }
 
 pub fn open_account(app: &AppHandle, account: &Account, hidden: bool) -> tauri::Result<()> {
     let parent = initialize(app, hidden)?;
-    let label = accounts::window_label(&account.id);
+    let label = accounts::window_label(account);
     // The first account of a run stays built (it keeps connecting in the
     // background) but is not selected, so the picker shows.
     let picker = PICKER_PENDING.swap(false, Ordering::Relaxed);
@@ -484,7 +486,10 @@ fn activate_on_main(app: &AppHandle, label: &str) {
         }
     }
     for (other, v) in app.webviews() {
-        if other.starts_with("wa-") && v.window().label() == parent.label() && other != label {
+        if accounts::is_account_label(&other)
+            && v.window().label() == parent.label()
+            && other != label
+        {
             set_view_visible(app, &v, false);
         }
     }
@@ -573,7 +578,7 @@ fn layout_on_main(app: &AppHandle, parent: &str) {
         }
         if !visible {
             set_view_visible(app, &view, false);
-        } else if label.starts_with("wa-") {
+        } else if accounts::is_account_label(&label) {
             if !panel_open && active.as_deref() == Some(label.as_str()) {
                 set_view_visible(app, &view, true);
             } else {
@@ -605,7 +610,7 @@ fn layout_on_main(app: &AppHandle, parent: &str) {
         // Use the current physical client size: no DPI rounding gap, and never
         // mutate the native menu from a resize callback (SetMenu emits WM_SIZE).
         let offset = (top * scale).round() as u32;
-        let is_account = label.starts_with("wa-");
+        let is_account = accounts::is_account_label(&label);
         let y = if is_account { offset } else { 0 };
         let shell = label.starts_with("shell-");
         let height = if shell && active.is_some() {
@@ -721,7 +726,8 @@ fn apply_controls(app: &AppHandle, label: &str, controls_ok: bool) {
 pub fn detach(app: &AppHandle, id: &str) -> Result<(), String> {
     let _health = crate::ui_health::enter("detach account");
     crate::lock::require_unlocked(app)?;
-    let label = accounts::window_label(id);
+    let label =
+        accounts::label_of(app, id).ok_or_else(|| tr("Conta não está aberta").into_owned())?;
     let v = app
         .get_webview(&label)
         .ok_or_else(|| tr("Conta não está aberta").into_owned())?;
@@ -788,7 +794,8 @@ fn attach_after_window_close(app: &AppHandle, id: &str) -> Result<(), String> {
 fn attach_inner(app: &AppHandle, id: &str, activate_returned_account: bool) -> Result<(), String> {
     let _health = crate::ui_health::enter("attach account");
     crate::lock::require_unlocked(app)?;
-    let label = accounts::window_label(id);
+    let label =
+        accounts::label_of(app, id).ok_or_else(|| tr("Conta não está aberta").into_owned())?;
     let v = app
         .get_webview(&label)
         .ok_or_else(|| tr("Conta não está aberta").into_owned())?;
@@ -837,7 +844,7 @@ fn restore_main_after_detached_close(
                 .accounts
                 .into_iter()
                 .find_map(|account| {
-                    let label = accounts::window_label(&account.id);
+                    let label = accounts::window_label(&account);
                     (label != returned_label && on_main(&label)).then_some(label)
                 })
         })
@@ -877,7 +884,7 @@ fn choose_remaining(app: &AppHandle, exclude: Option<&str>) {
     }
 
     let next = accounts::load(app).accounts.into_iter().find_map(|a| {
-        let label = accounts::window_label(&a.id);
+        let label = accounts::window_label(&a);
         (exclude != Some(label.as_str())
             && app
                 .get_webview(&label)
@@ -897,7 +904,10 @@ fn choose_remaining(app: &AppHandle, exclude: Option<&str>) {
 }
 
 pub fn remove_view(app: &AppHandle, id: &str) -> tauri::Result<()> {
-    if let Some(v) = app.get_webview(&accounts::window_label(id)) {
+    let Some(label) = accounts::label_of(app, id) else {
+        return Ok(());
+    };
+    if let Some(v) = app.get_webview(&label) {
         let owner = v.window();
         v.close()?;
         crate::lock::guard(&state(app).view_visibility).remove(v.label());
@@ -924,7 +934,7 @@ pub fn sleep_idle(app: &AppHandle) {
     }
     let shown = crate::lock::guard(&state(app).main_active).clone();
     for (label, view) in app.webviews() {
-        if !label.starts_with("wa-")
+        if !accounts::is_account_label(&label)
             || view.window().label() != "main"
             || shown.as_deref() == Some(label.as_str())
         {
@@ -993,7 +1003,7 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
     prepare_view(&panel);
     let _ = panel.eval(theme_script);
     for (l, v) in app.webviews() {
-        if l.starts_with("wa-") && v.window().label() == owner.label() {
+        if accounts::is_account_label(&l) && v.window().label() == owner.label() {
             set_view_visible(app, &v, false);
         }
     }

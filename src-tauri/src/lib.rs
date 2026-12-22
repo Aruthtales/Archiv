@@ -321,7 +321,7 @@ pub fn run() {
             dlog::log("startup: account configuration loaded");
             if smoke_mode {
                 if f.accounts.len() == 1 {
-                    accounts::add(&mut f, "Conta de teste B");
+                    accounts::add(&mut f, "Conta de teste B", accounts::Service::WhatsApp);
                 }
                 accounts::save(handle, &f)?;
                 applock::save(handle, &applock::AppLockConfig::default())?;
@@ -352,8 +352,7 @@ pub fn run() {
             sessions::request_startup_picker(
                 !smoke_mode && s.show_profile_picker && f.accounts.len() > 1,
             );
-            let startup_label =
-                accounts::startup_account(&f).map(|account| accounts::window_label(&account.id));
+            let startup_label = accounts::startup_account(&f).map(accounts::window_label);
             if let Some(label) = &startup_label {
                 *crate::lock::guard(&handle.state::<accounts::ActiveAccount>()) = label.clone();
             }

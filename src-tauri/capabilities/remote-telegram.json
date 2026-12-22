@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-remote-telegram",
+  "description": "What the remote Telegram Web page may call through telegram-bridge.js: notifications, the unread count, and diagnostic breadcrumbs. Kept separate from main-remote.json so each service's capability lists only its own origin and only the commands its bridge needs. core:default is intentionally NOT granted, and the notification plugin only exposes its read-only permission query (its notify would bypass the lock-aware notify).",
+  "remote": {
+    "urls": [
+      "https://web.telegram.org/*"
+    ]
+  },
+  "permissions": [
+    "allow-notify",
+    "allow-set-unread",
+    "allow-dlog",
+    "notification:allow-is-permission-granted"
+  ],
+  "webviews": [
+    "tg-*"
+  ]
+}

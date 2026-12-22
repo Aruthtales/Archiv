@@ -41,20 +41,30 @@ pass; all Node tests pass; the app opens WhatsApp Web in `cargo tauri dev`.
 Acceptance met: Telegram Web is usable in the Archiv webview engine, so M3 can
 proceed without changing engines.
 
-## M3 - Service abstraction
+## M3 - Service abstraction (done)
 
-- Replace the WhatsApp-only account model with `Service { WhatsApp, Telegram }`
-  + `Account`.
-- Per-service capabilities, origins, webview label prefixes, injected adapters.
-- Service menu in the UI: WhatsApp page and Telegram page, each separate.
-- Combined tray unread badge across services; notifications stay lock-aware.
-- Sleep inactive accounts per service.
+- `Service { WhatsApp, Telegram }` added to `Account`; old accounts.json files
+  read as WhatsApp.
+- Per-service labels (`wa-*` / `tg-*`), capabilities
+  (`main-remote.json` / `remote-telegram.json`), start URLs, origin checks and
+  injected adapters (`bridge.js` / `telegram-bridge.js`).
+- Settings account form has a service selector (WhatsApp / Telegram); account
+  lists show the service; in-page switcher stays per service.
+- Telegram uses the same profile isolation, notifications, tray unread badge,
+  title/unread pipeline and lock-aware notify path.
 - Keep WhatsApp behavior identical (regression check).
 
 Acceptance: log in to WhatsApp and Telegram side by side; restart keeps both
 logged in; notifications work for both while hidden to tray; removing an account
 in one service does not affect the other; `ipc_acl_tests.rs` covers both remote
 origins and proves no cross-service access.
+
+Status: code, `cargo test` (298 pass), `cargo clippy -D warnings`, and Node tests
+pass. Manual GUI check on Fedora 45 (WebKitGTK): WhatsApp + Telegram logged in,
+header service/account menu switches both ways, Telegram renders and receives
+messages. Not yet verified: Telegram native notification and unread badge in
+the tray. Telegram/WhatsApp voice/video calls do not work on Linux (WebKitGTK
+has no WebRTC backend); out of scope without changing the webview engine.
 
 ## M4 - Packaging and updates
 

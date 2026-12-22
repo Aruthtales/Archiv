@@ -225,7 +225,11 @@ pub fn apply_account(app: &AppHandle, id: &str) {
         return;
     }
     let icon = for_account(app, id);
-    for label in [crate::accounts::window_label(id), format!("detached-{id}")] {
+    let labels: Vec<String> = crate::accounts::label_of(app, id)
+        .into_iter()
+        .chain(std::iter::once(format!("detached-{id}")))
+        .collect();
+    for label in labels {
         if let Some(window) = app.get_window(&label) {
             set_window_icon(&window, &icon);
         }

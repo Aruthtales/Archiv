@@ -77,7 +77,9 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
             }
             if let Some(acct_id) = id.strip_prefix("acct:") {
                 // In menu-bar-only mode show_account opens it as a panel.
-                crate::window::show_account(app, &accounts::window_label(acct_id));
+                if let Some(label) = accounts::label_of(app, acct_id) {
+                    crate::window::show_account(app, &label);
+                }
                 return;
             }
             match id {
@@ -155,13 +157,23 @@ pub fn rebuild_menu(app: &AppHandle) {
     let mut accts = f.accounts.clone();
     accts.sort_by_key(|a| a.order);
 
+    // With both services in use, prefix each item with its service so equal
+    // account names are distinguishable. Single-service lists stay unchanged.
+    let multi_service = accts
+        .first()
+        .is_some_and(|first| accts.iter().any(|a| a.service != first.service));
     let mut builder = MenuBuilder::new(app);
     for a in &accts {
         let unread = crate::unread::visible(counts.get(&a.id).copied().unwrap_or(0));
-        let label = if unread > 0 {
-            format!("{} ({})", a.name, unread)
+        let name = if multi_service {
+            format!("{} · {}", a.service.display_name(), a.name)
         } else {
             a.name.clone()
+        };
+        let label = if unread > 0 {
+            format!("{name} ({unread})")
+        } else {
+            name
         };
         let item = match MenuItemBuilder::with_id(format!("acct:{}", a.id), label).build(app) {
             Ok(i) => i,

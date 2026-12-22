@@ -23,14 +23,17 @@ One process. Tauri owns the main window and creates one webview per account.
 
 ```
 main window
-  ├── wa-<account-id>   remote webview, https://web.whatsapp.com
+  ├── wa-<account-id>   WhatsApp webview, https://web.whatsapp.com
+  ├── tg-<account-id>   Telegram webview, https://web.telegram.org/a/
   ├── settings          local webview, settings-ui/index.html
   └── lock              local webview, settings-ui/lock.html
 ```
 
-- **Accounts** (`accounts.rs`): account records (`accounts.json`), window label
-  `wa-<id>`, profile directory `app_data_dir/profiles/<id>` on Linux/Windows,
-  and a per-account WKWebsiteDataStore on macOS.
+- **Accounts** (`accounts.rs`): account records (`accounts.json`) with
+  `service: whatsapp | telegram`, window label `<wa|tg>-<id>`, profile
+  directory `app_data_dir/profiles/<id>` on Linux/Windows, and a per-account
+  WKWebsiteDataStore on macOS. Older accounts.json files without `service` read
+  as WhatsApp.
 - **Sessions** (`sessions.rs`): creates, shows, hides, detaches, and reattaches
   account webviews; single-window layout and per-account windows; idle sleep.
 - **Window setup** (`window.rs`): builds each webview, injects scripts, enforces
@@ -85,36 +88,32 @@ authorization is also checked in Rust where a window label matters.
 On macOS profiles live in the system WKWebsiteDataStore keyed by identifier.
 On Windows, WebView2 data lives under the app data directory.
 
-## 5. Planned service abstraction (M3)
+## 5. Service abstraction (M3)
 
-Today the code assumes WhatsApp: label prefix `wa-`, remote capability origin
-`https://web.whatsapp.com/*`, bridge script, and WhatsApp deep links.
-
-Target model:
-
-```
-Service { WhatsApp, Telegram }
-Account { id, service, name, order, notifications, ... }
-```
+`Service { WhatsApp, Telegram }` is stored on each `Account` (older files
+default to WhatsApp). Shared Rust code reads the service from the account or
+window label instead of hardcoding a URL, label prefix, or origin.
 
 | Concern | WhatsApp | Telegram |
 |---|---|---|
 | Page URL | `https://web.whatsapp.com/` | `https://web.telegram.org/a/` |
-| Remote capability | `capabilities/remote-whatsapp.json`, origin `https://web.whatsapp.com/*` | `capabilities/remote-telegram.json`, origin `https://web.telegram.org/*` |
+| Remote capability | `capabilities/main-remote.json`, origin `https://web.whatsapp.com/*` | `capabilities/remote-telegram.json`, origin `https://web.telegram.org/*` |
 | Webview label | `wa-<id>` | `tg-<id>` |
-| Injected adapter | `bridge.js`, `integration.js`, `privacy.js` | `telegram-bridge.js` (notifications, unread title, panel) |
-| Deep links | `whatsapp://`, `wa.me` | `tg://`, `t.me` (optional) |
-| Profile dir | `profiles/<id>` | `profiles/<id>` (unique ids across services) |
+| Injected adapter | `bridge.js`, `integration.js`, `privacy.js`, `media.js`, `upsell.js` | `telegram-bridge.js` (notifications, unread title) |
+| Deep links | `whatsapp://`, `wa.me` | not yet (opens in system browser) |
+| Profile dir | `profiles/<id>` | `profiles/<id>` (ids are unique across services) |
 
 Rules for the abstraction:
 
-- Each remote capability file lists exactly one service's origins. A Telegram
-  webview must never receive WhatsApp commands and vice versa.
-- Shared Rust code takes a `Service` value instead of hardcoding a URL, label
-  prefix, or origin.
+- Each remote capability file lists exactly one service's origins and only the
+  commands that service's bridge needs. A Telegram webview must never receive
+  WhatsApp commands and vice versa; `integration::remote` checks label prefix
+  against exact origin.
 - Notification, unread, and panel adapters stay per service in small files with
   their own Node tests.
 - Adding a service must not add a dependency unless justified in the PR.
+- The in-page switcher on a service page lists only accounts of that service;
+  the shell/settings account list spans both services.
 
 ## 6. Build and test map
 

@@ -87,10 +87,11 @@ pub fn validate_new_password(new: &str, confirm: &str) -> Result<(), String> {
 }
 
 /// Whether a window label should be hidden behind the lock screen. Pure, unit-tested.
-/// The lock window itself is never hidden; everything user-facing (`wa-*` + settings) is.
+/// The lock window itself is never hidden; everything user-facing (account
+/// webviews, settings, main) is.
 pub fn should_hide(label: &str) -> bool {
     label != "lock"
-        && (label.starts_with("wa-")
+        && (crate::accounts::is_account_label(label)
             || label == "settings"
             || label == "main"
             || label.starts_with("detached-"))

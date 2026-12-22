@@ -56,6 +56,7 @@ node --test src-tauri/resources/media-audio.test.mjs
 node settings-ui/notes.test.mjs
 node --test tests/suppress-web-notification-sounds.test.js
 node settings-ui/profiles.test.mjs
+node --test src-tauri/resources/telegram-bridge.test.mjs
 ```
 
 All of these run in `.github/workflows/check.yml`. Passing checks do not replace
@@ -68,11 +69,13 @@ review for correctness or security.
   profiles), `integration.rs` (in-page panel), `notify.rs`/`badge.rs`/`unread.rs`
   (notifications), `updater.rs`/`update_service.rs`, `lock.rs`/`applock.rs`,
   `settings.rs`, `links.rs`, `downloads.rs`, `ipc_acl_tests.rs`.
-- `src-tauri/resources/`: JS injected into the remote page (`bridge.js`,
+- `src-tauri/resources/`: JS injected into the remote pages (`bridge.js`,
   `integration.js`, `media.js`, `privacy.js`, `upsell.js`,
-  `suppress-web-notification-sounds.js`) with their tests.
-- `src-tauri/capabilities/`: per-window IPC grants (`main-remote.json`,
-  `settings.json`, `lock.json`, `shell.json`).
+  `suppress-web-notification-sounds.js` for WhatsApp; `telegram-bridge.js` for
+  Telegram) with their tests.
+- `src-tauri/capabilities/`: per-window IPC grants (`main-remote.json` for
+  `wa-*`, `remote-telegram.json` for `tg-*`, `settings.json`, `lock.json`,
+  `shell.json`).
 - `src-tauri/build.rs`: app permission manifest listing every command.
 - `settings-ui/`: static local UI (settings, lock, dialog). No bundler.
 - `docs/`: all documentation. `docs/release-notes/` and `docs/superpowers/` are
