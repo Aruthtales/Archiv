@@ -17,12 +17,26 @@ bundled browser engine, no protocol reimplementation, no telemetry.
 | WhatsApp Web | Works (inherited from whatRust) |
 | Telegram Web | Works (M3; Linux calls unsupported) |
 | UI | Service menu with separate WhatsApp and Telegram pages |
+| Accounts | Multiple accounts per service, isolated profiles, in-page switcher |
+| Privacy blur | WhatsApp + Telegram: chat, search results, previews, media, names, avatars; toggle `Ctrl+Shift+P` |
+| Notifications | Native per account, privacy masking, Telegram media labels |
+| Languages | Indonesian, English, Portuguese, Spanish, Arabic |
 | Platforms | Linux, Windows, macOS |
+| Arch Linux | PKGBUILD in `packaging/arch/` |
 | Calls on Linux | Not supported (WebKitGTK limitation) |
 
 Archiv does not merge WhatsApp and Telegram chats into one inbox. Each service
 has its own page and its own isolated sessions. A combined unread/recent view is
 an optional later experiment.
+
+### Highlights
+
+- Switch between WhatsApp and Telegram from the header account menu or tray.
+- Add accounts per service in Settings; each account gets its own cookie and
+  storage profile.
+- Privacy blur works on both services, including search results; when enabled,
+  notifications hide message content.
+- Interface follows the app language (Indonesian included).
 
 ## Documentation
 
@@ -37,8 +51,9 @@ All docs live in [`docs/`](docs/README.md):
 
 ## Build from source
 
-Requirements: Rust stable, Node 20+, Tauri CLI, and on Linux the WebKitGTK 4.1
-development packages.
+Requirements: Rust stable, Node 20+ (for tests), Tauri CLI, and on Linux the
+WebKitGTK 4.1 development packages plus GTK3, libsoup3, OpenSSL, libxdo, librsvg
+and libappindicator headers.
 
 ```bash
 cargo install tauri-cli --version "^2.0" --locked
@@ -60,13 +75,15 @@ check list.
 ### Arch Linux
 
 ```bash
+sudo pacman -S --needed base-devel git
 git clone https://github.com/Aruthtales/Archiv.git
 cd Archiv/packaging/arch
 makepkg -si
 ```
 
 Builds from source and installs with pacman (`/usr/bin/archiv`, desktop entry,
-icons, polkit policy). Needs `base-devel` and network for Cargo crates.
+icons, polkit policy). `makepkg -si` installs missing build/runtime dependencies;
+needs network for Cargo crates.
 
 ## Security and privacy
 
