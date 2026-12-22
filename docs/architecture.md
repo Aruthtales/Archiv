@@ -99,7 +99,7 @@ window label instead of hardcoding a URL, label prefix, or origin.
 | Page URL | `https://web.whatsapp.com/` | `https://web.telegram.org/a/` |
 | Remote capability | `capabilities/main-remote.json`, origin `https://web.whatsapp.com/*` | `capabilities/remote-telegram.json`, origin `https://web.telegram.org/*` |
 | Webview label | `wa-<id>` | `tg-<id>` |
-| Injected adapter | `bridge.js`, `integration.js`, `privacy.js`, `media.js`, `upsell.js` | `telegram-bridge.js` (notifications, unread title) |
+| Injected adapter | `bridge.js`, `integration.js`, `media.js`, `upsell.js`, `privacy.js` | `telegram-bridge.js` (notifications, unread title), `privacy.js` (blur, shared origins) |
 | Deep links | `whatsapp://`, `wa.me` | not yet (opens in system browser) |
 | Profile dir | `profiles/<id>` | `profiles/<id>` (ids are unique across services) |
 

@@ -7,8 +7,9 @@ Instructions for coding agents working in this repository. Read
 ## Project in one paragraph
 
 Archiv is a native desktop client for WhatsApp Web and Telegram Web, built with
-Rust + Tauri v2. It is a personal fork of whatRust (MIT). WhatsApp Web works
-today; Telegram is the next milestone (see [roadmap.md](roadmap.md)). It loads
+Rust + Tauri v2. It is a personal fork of whatRust (MIT). WhatsApp Web and
+Telegram Web both work as separate service pages with isolated profiles (see
+[roadmap.md](roadmap.md)); Linux calls are unsupported by WebKitGTK. It loads
 official web pages in the OS webview and never reimplements a chat protocol or
 automates messaging.
 

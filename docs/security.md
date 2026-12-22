@@ -109,7 +109,7 @@ required for at-rest protection.
 - [ ] `cargo test --manifest-path src-tauri/Cargo.toml --locked` passes,
       including `ipc_acl_tests.rs`.
 - [ ] Node tests for `bridge`, `notifications`, `privacy`, `media`,
-      `suppress-web-notification-sounds` pass.
+      `suppress-web-notification-sounds`, and `telegram-bridge` pass.
 - [ ] Capability diff: no remote window gained `core:default`, settings, lock,
       or account-management commands.
 - [ ] Origin checks tested for a lookalike domain (for example

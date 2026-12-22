@@ -59,12 +59,15 @@ logged in; notifications work for both while hidden to tray; removing an account
 in one service does not affect the other; `ipc_acl_tests.rs` covers both remote
 origins and proves no cross-service access.
 
-Status: code, `cargo test` (298 pass), `cargo clippy -D warnings`, and Node tests
+Status: code, `cargo test` (299 pass), `cargo clippy -D warnings`, and Node tests
 pass. Manual GUI check on Fedora 45 (WebKitGTK): WhatsApp + Telegram logged in,
 header service/account menu switches both ways, Telegram renders and receives
-messages. Not yet verified: Telegram native notification and unread badge in
-the tray. Telegram/WhatsApp voice/video calls do not work on Linux (WebKitGTK
-has no WebRTC backend); out of scope without changing the webview engine.
+messages and shows native notifications. Privacy blur works on both services
+including search results, with a single-container blur path for lighter
+rendering, and the injected UI follows the Indonesian language setting. Still
+unverified: Telegram unread badge in the tray. Telegram/WhatsApp voice/video
+calls do not work on Linux (WebKitGTK has no WebRTC backend); out of scope
+without changing the webview engine.
 
 ## M4 - Packaging and updates
 
