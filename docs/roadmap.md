@@ -36,7 +36,7 @@ pass; all Node tests pass; the app opens WhatsApp Web in `cargo tauri dev`.
 - Not tested in the PoC: native notification bridge, unread badge, `/k/`
   variant. The PoC window had a static Rust title, so unread title changes were
   not observable; Archiv will read `document.title` through its injected script.
-- WebKitGTK version on this machine: `2.52.4` (from `pkg-config`).
+- WebKitGTK version on this machine: `2.54.5` (from `pkg-config`).
 
 Acceptance met: Telegram Web is usable in the Archiv webview engine, so M3 can
 proceed without changing engines.
