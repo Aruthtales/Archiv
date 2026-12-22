@@ -139,7 +139,7 @@ mod tests {
 
     #[test]
     fn pruning_removes_only_old_pictures() {
-        let dir = std::env::temp_dir().join(format!("whatrust-icons-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("archiv-icons-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("a.png"), b"x").unwrap();
         prune(&dir, SystemTime::now());

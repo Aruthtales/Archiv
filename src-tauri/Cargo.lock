@@ -4968,7 +4968,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "whatrust"
+name = "archiv"
 version = "0.7.1"
 dependencies = [
  "argon2",

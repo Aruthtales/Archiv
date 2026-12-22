@@ -3,7 +3,7 @@
 //! The toast XML of an app without package identity can only name one of
 //! Windows' `ms-winsoundevent:` sounds, not a file, so a custom sound is played
 //! here and the toast goes silent. `MediaPlayer` plays what Windows' media stack
-//! can decode (WAV, MP3, M4A/AAC, WMA…), in whatRust's own audio session, so the
+//! can decode (WAV, MP3, M4A/AAC, WMA…), in Archiv's own audio session, so the
 //! volume mixer controls it with the app.
 
 use std::path::Path;
@@ -94,7 +94,7 @@ mod tests {
     use super::*;
 
     fn file(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("whatrust-sound-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("archiv-sound-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(name);
         std::fs::write(&path, b"").unwrap();
@@ -110,7 +110,7 @@ mod tests {
         assert!(!usable(Path::new("Z:/does/not/exist.wav")));
         // A folder named like a sound file is not one.
         let dir =
-            std::env::temp_dir().join(format!("whatrust-sound-dir-{}.mp3", std::process::id()));
+            std::env::temp_dir().join(format!("archiv-sound-dir-{}.mp3", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert!(!usable(&dir));
     }

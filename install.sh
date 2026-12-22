@@ -1,14 +1,14 @@
 #!/bin/sh
-# whatRust one-line installer — Linux & macOS.
+# Archiv one-line installer — Linux & macOS.
 #
-#   curl -fsSL https://raw.githubusercontent.com/karem505/whatRust/master/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Aruthtales/Archiv/main/install.sh | sh
 #
 # Downloads the latest published GitHub release and installs it
 # (AppImage on Linux, .app into /Applications on macOS). No build toolchain needed.
 set -eu
 
-REPO="karem505/whatRust"
-APP="whatRust"
+REPO="Aruthtales/Archiv"
+APP="Archiv"
 API="https://api.github.com/repos/${REPO}/releases/latest"
 
 red() { printf '\033[31m%s\033[0m\n' "$*" >&2; }
@@ -51,7 +51,7 @@ case "$OS" in
     download "$URL" "$OUT"
     chmod +x "$OUT"
     APPS="${HOME}/.local/share/applications"; mkdir -p "$APPS"
-    cat > "${APPS}/whatrust.desktop" <<EOF
+    cat > "${APPS}/archiv.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=${APP}
@@ -60,11 +60,11 @@ Terminal=false
 Categories=Network;InstantMessaging;
 MimeType=x-scheme-handler/whatsapp;
 EOF
-    # Open whatsapp:// links ("Open app" buttons on websites) in whatRust, unless
+    # Open whatsapp:// links ("Open app" buttons on websites) in Archiv, unless
     # the user already picked another handler.
     have update-desktop-database && update-desktop-database "$APPS" >/dev/null 2>&1 || true
     if have xdg-mime && [ -z "$(xdg-mime query default x-scheme-handler/whatsapp 2>/dev/null)" ]; then
-      xdg-mime default whatrust.desktop x-scheme-handler/whatsapp >/dev/null 2>&1 || true
+      xdg-mime default archiv.desktop x-scheme-handler/whatsapp >/dev/null 2>&1 || true
     fi
     grn "Installed to ${OUT}"
     grn "Launch '${APP}' from your app menu, or run: ${OUT}"
@@ -80,7 +80,7 @@ EOF
     [ -n "$URL" ] || { red "No .dmg asset in the latest release."; exit 1; }
     TMP=$(mktemp -d); DMG="${TMP}/${APP}.dmg"
     # Mount at a private path instead of parsing hdiutil's output: with the
-    # image already open, macOS picks "/Volumes/whatRust 1", whose space the old
+    # image already open, macOS picks "/Volumes/Archiv 1", whose space the old
     # parsing split on (#58). The trap detaches and cleans up on every exit.
     MNT="${TMP}/mnt"
     mkdir "$MNT"

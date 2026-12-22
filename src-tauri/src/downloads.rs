@@ -152,7 +152,7 @@ pub fn toast_js(done: Option<(u64, &Path)>) -> String {
         }),
         None => serde_json::json!({ "ok": false }),
     };
-    format!("window.__whatrustDownloadDone&&window.__whatrustDownloadDone({payload});")
+    format!("window.__archivDownloadDone&&window.__archivDownloadDone({payload});")
 }
 
 /// Check a folder offered as the download destination: it must exist, be a
@@ -162,7 +162,7 @@ pub fn validate_dir(dir: &Path) -> Result<(), String> {
     if !dir.is_dir() {
         return Err(tr("A pasta não existe.").into_owned());
     }
-    let probe = dir.join(format!(".whatrust-write-test-{}", std::process::id()));
+    let probe = dir.join(format!(".archiv-write-test-{}", std::process::id()));
     match std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -475,7 +475,7 @@ fn path_starts_with(path: &Path, base: &Path) -> bool {
 /// and the dialog runs afterwards, off that callback, when the file is complete.
 #[cfg(any(windows, test))]
 pub fn staging_dir() -> PathBuf {
-    normalize_existing_or_parent(&std::env::temp_dir().join("whatrust-downloads"))
+    normalize_existing_or_parent(&std::env::temp_dir().join("archiv-downloads"))
 }
 
 /// A fresh, empty folder under [`staging_dir`] for one download, with the
@@ -579,7 +579,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("whatrust-dl-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("archiv-dl-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -715,7 +715,7 @@ mod tests {
     #[test]
     fn the_toast_gets_the_name_never_the_path() {
         let js = toast_js(Some((7, Path::new("/home/ada/Downloads/a \"b\".pdf"))));
-        assert!(js.starts_with("window.__whatrustDownloadDone&&"));
+        assert!(js.starts_with("window.__archivDownloadDone&&"));
         assert!(js.contains("\"id\":7"));
         assert!(js.contains(r#""name":"a \"b\".pdf""#), "{js}");
         assert!(js.contains("\"canOpen\":true"));
@@ -838,7 +838,7 @@ mod tests {
 
             // Raw std::env::temp_dir() (which may be an 8.3 short path like HYPEAM~1).
             let raw_short = std::env::temp_dir()
-                .join("whatrust-downloads")
+                .join("archiv-downloads")
                 .join(p.parent().unwrap().file_name().unwrap())
                 .join("check.bin");
             assert!(

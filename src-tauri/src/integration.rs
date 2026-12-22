@@ -109,7 +109,7 @@ pub fn broadcast(app: &AppHandle) {
         if label.starts_with("wa-") {
             if let Ok(json) = serde_json::to_string(&bridge_state(app, &label)) {
                 let _ = v.eval(format!(
-                    "window.__whatrustState && window.__whatrustState({json})"
+                    "window.__archivState && window.__archivState({json})"
                 ));
             }
         } else if label == "settings" {
@@ -342,7 +342,7 @@ pub fn test_notification(window: Webview, app: AppHandle) -> Result<String, Stri
     notify::from_account(
         &app,
         &label,
-        tr("Teste do whatRust").as_ref(),
+        tr("Teste do Archiv").as_ref(),
         tr("Se você está vendo este aviso, o Windows exibiu o teste.").as_ref(),
         None,
         notify::Source::Test,

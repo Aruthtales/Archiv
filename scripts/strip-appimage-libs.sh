@@ -2,7 +2,7 @@
 # Remove host-only libraries and broken GIO modules from a built AppImage and
 # repack it in place.
 #
-#   scripts/strip-appimage-libs.sh path/to/whatRust_x.y.z_amd64.AppImage
+#   scripts/strip-appimage-libs.sh path/to/Archiv_x.y.z_amd64.AppImage
 #
 # Why:
 # - libwayland-* (issue #22): the AppImage is built on Ubuntu 22.04 and the
@@ -26,7 +26,7 @@
 #   libraries move to usr/lib/gnutls-fallback, and an AppRun hook puts that
 #   directory on the library path only when the system has no libgnutls.so.30;
 #   otherwise the system's GnuTLS, built for the system's CA store, is used.
-#   WHATRUST_BUNDLED_GNUTLS=1 forces the bundled copy.
+#   ARCHIV_BUNDLED_GNUTLS=1 forces the bundled copy.
 #
 # Directories are also given normal 0755 modes: extracting with the AppImage
 # runtime leaves them 0700, and a repack would bake that in.
@@ -55,7 +55,7 @@ list_excluded() {
 # libunistring stay: the bundled libpsl links them directly.
 FALLBACK=usr/lib/gnutls-fallback
 TLS_LIBS='libgnutls.so.30* libnettle.so.8* libhogweed.so.6* libtasn1.so.6* libp11-kit.so.0*'
-HOOK=whatrust-system-gnutls.sh
+HOOK=archiv-system-gnutls.sh
 
 cd "$work"
 "$img" --appimage-extract >/dev/null
@@ -79,20 +79,20 @@ if [ ! -e "squashfs-root/apprun-hooks/$HOOK" ]; then
   echo "strip-appimage-libs: GnuTLS moved to $FALLBACK:"
   ls "squashfs-root/$FALLBACK" | sed 's/^/  /'
   cat > "squashfs-root/apprun-hooks/$HOOK" <<'HOOK_EOF'
-# whatRust (issue #84): use the system's GnuTLS, which knows where this distro
+# Archiv (issue #84): use the system's GnuTLS, which knows where this distro
 # keeps its CA certificates. The bundled copy (built on Ubuntu) only looks at
 # Debian's paths. It is used only when the system has no GnuTLS, or when
-# WHATRUST_BUNDLED_GNUTLS=1.
-whatrust_system_has() {
+# ARCHIV_BUNDLED_GNUTLS=1.
+archiv_system_has() {
   for d in /usr/lib64 /usr/lib /lib64 /lib "/usr/lib/$(uname -m)-linux-gnu" "/lib/$(uname -m)-linux-gnu"; do
     [ -e "$d/$1" ] && return 0
   done
   return 1
 }
-if [ "${WHATRUST_BUNDLED_GNUTLS:-}" = 1 ] || ! whatrust_system_has libgnutls.so.30; then
+if [ "${ARCHIV_BUNDLED_GNUTLS:-}" = 1 ] || ! archiv_system_has libgnutls.so.30; then
   export LD_LIBRARY_PATH="$APPDIR/usr/lib/gnutls-fallback${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
-unset -f whatrust_system_has
+unset -f archiv_system_has
 HOOK_EOF
   sed -i 's|^source "$this_dir"/apprun-hooks/"linuxdeploy-plugin-gtk.sh"$|&\nsource "$this_dir"/apprun-hooks/"'"$HOOK"'"|' squashfs-root/AppRun
 fi

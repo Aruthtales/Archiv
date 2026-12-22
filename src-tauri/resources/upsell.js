@@ -1,4 +1,4 @@
-// whatRust: hide WhatsApp's "get the desktop app" upsells (issue #83).
+// Archiv: hide WhatsApp's "get the desktop app" upsells (issue #83).
 // WhatsApp shows them only when it believes the browser runs on Windows or
 // macOS (WAWebDesktopUpsellUtils.getUserDesktopOs) or Android. Answering "no
 // such OS" makes it behave as it does on Linux, where none are shown. The

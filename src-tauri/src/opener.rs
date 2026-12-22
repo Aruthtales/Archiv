@@ -445,9 +445,9 @@ mod tests {
         assert_eq!(launch(Command::new("sh").args(["-c", "exit 0"])), Ok(()));
         let failed = launch(Command::new("sh").args(["-c", "exit 4"])).unwrap_err();
         assert!(failed.starts_with("sh failed"), "{failed}");
-        let missing = launch(&mut Command::new("whatrust-no-such-launcher")).unwrap_err();
+        let missing = launch(&mut Command::new("archiv-no-such-launcher")).unwrap_err();
         assert!(
-            missing.starts_with("whatrust-no-such-launcher: "),
+            missing.starts_with("archiv-no-such-launcher: "),
             "{missing}"
         );
     }
@@ -466,7 +466,7 @@ mod tests {
         assert!(host_env_overrides(env(&[("LD_LIBRARY_PATH", "/opt/lib")])).is_empty());
 
         let mut out = host_env_overrides(env(&[
-            ("APPIMAGE", "/home/a/whatRust.AppImage"),
+            ("APPIMAGE", "/home/a/Archiv.AppImage"),
             ("APPDIR", "/tmp/.mount_whatRx/"),
             ("LD_LIBRARY_PATH", "/tmp/.mount_whatRx/usr/lib"),
             (

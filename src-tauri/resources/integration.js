@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   function L(pt, en) { return window.__WR_LANG === "en" ? en : pt; }
-  if (!(window.__WHATRUST_WINDOWS__ || window.__WHATRUST_SINGLE__) || location.origin !== "https://web.whatsapp.com") return;
+  if (!(window.__ARCHIV_WINDOWS__ || window.__ARCHIV_SINGLE__) || location.origin !== "https://web.whatsapp.com") return;
   var state = { accounts: [], current_id: "", native_notifications: false };
   var misses = 0, host, root, menu, gear, accountButton, accountName, accountBadge, status, lastReport = "", observer, scheduled, resizeObserver, resizeTarget, themeObserver;
   function call(cmd, args) { var t=window.__TAURI__;if(!t||!t.core)return Promise.resolve(null);return t.core.invoke(cmd, args).catch(function () { return null; }); }
@@ -19,7 +19,7 @@
     accountBadge.hidden=!accountBadge.textContent;
     accountButton.setAttribute("aria-label",L("Trocar conta","Switch account")+(own?": "+own.name:"")+(own&&own.unread?" · "+own.unread+L(" conversas não lidas"," unread chats"):""));
     accountButton.title=own ? L("Conta: ","Account: ")+own.name+L(" — Trocar conta"," — Switch account") : L("Trocar conta do WhatsApp","Switch WhatsApp account");
-    gear.setAttribute("aria-label",L("Configurações do whatRust","whatRust settings"));gear.title=L("Configurações do whatRust","whatRust settings");menu.setAttribute("aria-label",L("Contas do whatRust","whatRust accounts"));
+    gear.setAttribute("aria-label",L("Configurações do Archiv","Archiv settings"));gear.title=L("Configurações do Archiv","Archiv settings");menu.setAttribute("aria-label",L("Contas do Archiv","Archiv accounts"));
     menu.replaceChildren();
     var title=document.createElement("h2");title.textContent=L("Suas contas","Your accounts");menu.appendChild(title);
     state.accounts.forEach(function(a){var b=button(a.name+(a.unread?" · "+a.unread+L(" conversas não lidas"," unread chats"):""),function(){menu.close();call("switch_account",{id:a.id});});b.setAttribute("aria-current",String(a.id===state.current_id));b.dataset.item=a.id;menu.appendChild(b);});
@@ -30,9 +30,9 @@
     if(keepFocus){var restore=Array.from(menu.querySelectorAll("button")).find(function(b){return b.dataset.item===focusKey;})||menu.querySelector("button");if(restore)restore.focus();}
   }
   window.__wrRelang=function(){if(accountButton)draw();};
-  window.__whatrustState=function(next){if(!next)return;state=next;window.__whatrustPreferNative=!!next.native_notifications;window.__whatrustNotificationEpoch=next.notification_epoch||0;window.__whatrustLocked=!!next.notifications_locked;draw();};
+  window.__archivState=function(next){if(!next)return;state=next;window.__archivPreferNative=!!next.native_notifications;window.__archivNotificationEpoch=next.notification_epoch||0;window.__archivLocked=!!next.notifications_locked;draw();};
   function create(){
-    host=document.createElement("span");host.id="__whatrust_controls";host.setAttribute("data-whatrust","controls");
+    host=document.createElement("span");host.id="__archiv_controls";host.setAttribute("data-archiv","controls");
     host.style.cssText="display:inline-flex;align-items:center;flex:0 0 auto;min-width:84px;max-width:200px;margin-inline-start:8px;align-self:center";
     root=host.attachShadow({mode:"open"});
     var style=document.createElement("style");style.textContent=`
@@ -58,11 +58,11 @@
     accountName=document.createElement("span");accountName.className="account-name";
     accountBadge=document.createElement("span");accountBadge.className="badge";accountBadge.setAttribute("aria-hidden","true");
     accountButton.append(people,accountName,accountBadge);accountButton.setAttribute("aria-haspopup","dialog");accountButton.setAttribute("aria-expanded","false");
-    gear=button("⚙",openPanel);gear.setAttribute("aria-label","Configurações do whatRust");gear.title="Configurações do whatRust";
+    gear=button("⚙",openPanel);gear.setAttribute("aria-label","Configurações do Archiv");gear.title="Configurações do Archiv";
     gear.textContent="";
     // Gear path: Lucide "settings" icon (ISC licence, https://lucide.dev).
     var svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS("http://www.w3.org/2000/svg","path");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");path.setAttribute("d","M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0");svg.appendChild(path);gear.appendChild(svg);
-    menu=document.createElement("dialog");menu.setAttribute("aria-label","Contas do whatRust");menu.addEventListener("click",function(e){var r=menu.getBoundingClientRect();if(e.target===menu&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))menu.close();});menu.addEventListener("close",function(){accountButton.setAttribute("aria-expanded","false");accountButton.focus();});
+    menu=document.createElement("dialog");menu.setAttribute("aria-label","Contas do Archiv");menu.addEventListener("click",function(e){var r=menu.getBoundingClientRect();if(e.target===menu&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))menu.close();});menu.addEventListener("close",function(){accountButton.setAttribute("aria-expanded","false");accountButton.focus();});
     bar.append(accountButton,gear);root.append(style,bar,menu);draw();
   }
   function resolvedTheme(){
@@ -111,7 +111,7 @@
   function mount(){
     // Issue #95: with page overlays off we never touch WhatsApp's header; only
     // the message adapter below keeps running (native notifications need it).
-    if(window.__WHATRUST_NO_OVERLAY){if(host&&host.isConnected)host.remove();report(false,messageRows().length>0);scanMessages();if(observer)observer.takeRecords();return;}
+    if(window.__ARCHIV_NO_OVERLAY){if(host&&host.isConnected)host.remove();report(false,messageRows().length>0);scanMessages();if(observer)observer.takeRecords();return;}
     var target=anchor();if(!host)create();
     var resizeNode=document.getElementById("side")||document.documentElement;
     if(resizeObserver&&resizeTarget!==resizeNode){resizeObserver.disconnect();resizeObserver.observe(resizeNode);resizeTarget=resizeNode;}
@@ -177,8 +177,8 @@
     themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:["class","style","data-theme"]});
     themeObserver.observe(document.body,{attributes:true,attributeFilter:["class","style","data-theme"]});
     window.addEventListener("resize",mount);
-    mount();call("integration_state").then(window.__whatrustState);
-    setInterval(function(){call("integration_state").then(window.__whatrustState);mount();},10000);
+    mount();call("integration_state").then(window.__archivState);
+    setInterval(function(){call("integration_state").then(window.__archivState);mount();},10000);
     window.addEventListener("pagehide",function(){observer.disconnect();if(resizeObserver)resizeObserver.disconnect();themeObserver.disconnect();window.removeEventListener("resize",mount);});
   }
   if(document.body)start();else document.addEventListener("DOMContentLoaded",start,{once:true});

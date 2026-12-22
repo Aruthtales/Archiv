@@ -1,15 +1,15 @@
 #!/bin/sh
 set -eu
 
-APP_ID="io.github.karem505.whatRust"
-BASE_URL="https://github.com/karem505/whatRust/releases/latest/download"
+APP_ID="io.github.aruthtales.Archiv"
+BASE_URL="https://github.com/Aruthtales/Archiv/releases/latest/download"
 
 if ! command -v flatpak >/dev/null 2>&1; then
   printf '%s\n' "Flatpak is required. Install it from https://flatpak.org/setup/ and run this installer again." >&2
   exit 1
 fi
 if ! command -v curl >/dev/null 2>&1; then
-  printf '%s\n' "curl is required to download whatRust." >&2
+  printf '%s\n' "curl is required to download Archiv." >&2
   exit 1
 fi
 
@@ -22,8 +22,8 @@ case "$(uname -m)" in
     ;;
 esac
 
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/whatrust-flatpak.XXXXXX")"
-TMP="$TMP_DIR/whatRust_${ARCH}.flatpak"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/archiv-flatpak.XXXXXX")"
+TMP="$TMP_DIR/Archiv_${ARCH}.flatpak"
 cleanup() {
   rm -f "$TMP"
   rmdir "$TMP_DIR" 2>/dev/null || :
@@ -34,7 +34,7 @@ trap 'exit 1' HUP INT TERM
 flatpak remote-add --if-not-exists --user flathub \
   https://dl.flathub.org/repo/flathub.flatpakrepo
 curl -fL --retry 3 --progress-bar \
-  "$BASE_URL/whatRust_${ARCH}.flatpak" -o "$TMP"
+  "$BASE_URL/Archiv_${ARCH}.flatpak" -o "$TMP"
 if flatpak info --user "$APP_ID" >/dev/null 2>&1; then
   flatpak install --user --reinstall -y "$TMP"
 else
@@ -51,9 +51,9 @@ if [ -d "$DOC_DIR" ] && command -v mountpoint >/dev/null 2>&1 \
   systemctl --user restart xdg-document-portal.service 2>/dev/null || :
   sleep 1
   if ! mountpoint -q "$DOC_DIR"; then
-    printf '%s\n' "Could not remount $DOC_DIR. If whatRust does not open, log out and back in." >&2
+    printf '%s\n' "Could not remount $DOC_DIR. If Archiv does not open, log out and back in." >&2
   fi
 fi
 
-printf '%s\n' "whatRust is installed. Launch it from your application menu or run:"
+printf '%s\n' "Archiv is installed. Launch it from your application menu or run:"
 printf '  flatpak run %s\n' "$APP_ID"

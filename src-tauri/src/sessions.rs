@@ -161,7 +161,7 @@ pub fn initialize(app: &AppHandle, hidden: bool) -> tauri::Result<Window> {
     }
     let icon = crate::appicon::current(app);
     let w = WindowBuilder::new(app, "main")
-        .title("whatRust")
+        .title("Archiv")
         .background_color(tauri::utils::config::Color(22, 23, 23, 255))
         .inner_size(1100., 800.)
         .min_inner_size(560., 480.)
@@ -309,7 +309,7 @@ fn install_menu(app: &AppHandle, w: &Window) -> tauri::Result<()> {
     let accounts = MenuItemBuilder::with_id("app.accounts", tr("Contas"))
         .accelerator("Ctrl+Shift+A")
         .build(app)?;
-    let settings = MenuItemBuilder::with_id("app.settings", tr("Configurações do whatRust"))
+    let settings = MenuItemBuilder::with_id("app.settings", tr("Configurações do Archiv"))
         .accelerator("Ctrl+,")
         .build(app)?;
     let back = MenuItemBuilder::with_id("app.back", tr("Voltar ao WhatsApp")).build(app)?;
@@ -318,8 +318,8 @@ fn install_menu(app: &AppHandle, w: &Window) -> tauri::Result<()> {
         MenuItemBuilder::with_id("app.privacy", tr("Desfoque de privacidade…")).build(app)?;
     let reload = MenuItemBuilder::with_id("app.reload", tr("Recarregar conta")).build(app)?;
     let lock = MenuItemBuilder::with_id("app.lock", tr("Bloquear")).build(app)?;
-    let quit = MenuItemBuilder::with_id("app.quit", tr("Sair do whatRust")).build(app)?;
-    let submenu = SubmenuBuilder::new(app, "whatRust")
+    let quit = MenuItemBuilder::with_id("app.quit", tr("Sair do Archiv")).build(app)?;
+    let submenu = SubmenuBuilder::new(app, "Archiv")
         .items(&[&accounts, &settings, &back, &privacy, &reload, &lock, &quit])
         .build()?;
     let menu = MenuBuilder::new(app).item(&submenu).build()?;
@@ -356,7 +356,7 @@ fn install_menu(app: &AppHandle, w: &Window) -> tauri::Result<()> {
     Ok(())
 }
 
-/// `data-theme` for whatRust's own pages shown over `account`: the Theme
+/// `data-theme` for Archiv's own pages shown over `account`: the Theme
 /// setting when forced, else what WhatsApp's page reported for that account.
 fn page_theme(app: &AppHandle, account: Option<&str>) -> String {
     let detected = account.and_then(|label| {
@@ -501,7 +501,7 @@ fn activate_on_main(app: &AppHandle, label: &str) {
     crate::integration::broadcast(app);
 }
 
-/// "whatRust — Personal · Work (3)": the shown account, then any other
+/// "Archiv — Personal · Work (3)": the shown account, then any other
 /// account with unread chats, so they are visible without switching.
 pub fn window_title(app: &AppHandle, label: &str) -> String {
     let f = accounts::load(app);
@@ -519,7 +519,7 @@ pub fn window_title(app: &AppHandle, label: &str) -> String {
         .filter(|a| Some(a.id.as_str()) != shown)
         .collect();
     others.sort_by_key(|a| a.order);
-    let mut title = format!("whatRust — {name}");
+    let mut title = format!("Archiv — {name}");
     for a in others {
         if let Some(n) = unread
             .get(&a.id)
@@ -732,7 +732,7 @@ pub fn detach(app: &AppHandle, id: &str) -> Result<(), String> {
     let parent_label = format!("detached-{id}");
     let icon = crate::appicon::for_account(app, id);
     let w = WindowBuilder::new(app, &parent_label)
-        .title(tr("whatRust — Conta destacada"))
+        .title(tr("Archiv — Conta destacada"))
         .background_color(tauri::utils::config::Color(22, 23, 23, 255))
         .inner_size(1000., 760.)
         .min_inner_size(560., 480.)
@@ -981,7 +981,7 @@ pub fn open_panel(app: &AppHandle, parent: Option<&str>) -> tauri::Result<()> {
                 .initialization_script(if cfg!(windows) {
                     ""
                 } else {
-                    "window.__WHATRUST_SINGLE__=true;"
+                    "window.__ARCHIV_SINGLE__=true;"
                 })
                 .initialization_script(format!(r#"document.addEventListener("DOMContentLoaded",function(){{{theme_script}}},{{once:true}})"#))
                 .data_directory(app.path().app_data_dir()?.join("management"))

@@ -40,9 +40,9 @@
       try {
         var head = document.head;
         if (!head) return false;
-        if (document.getElementById("__whatrust_scrollbars")) return true;
+        if (document.getElementById("__archiv_scrollbars")) return true;
         var style = document.createElement("style");
-        style.id = "__whatrust_scrollbars";
+        style.id = "__archiv_scrollbars";
         style.textContent = SCROLLBAR_CSS;
         head.appendChild(style);
         return true;
@@ -60,7 +60,7 @@
   // A rejected command used to vanish here without a trace, which is how every
   // notify/set_unread call being refused by the IPC permission check went
   // unnoticed (issues #3, #32). Warn once per command in the page console
-  // (WHATRUST_DEVTOOLS=1 to inspect); the promise still never rejects.
+  // (ARCHIV_DEVTOOLS=1 to inspect); the promise still never rejects.
   var warnedCmds = Object.create(null);
   function invoke(cmd, args) {
     var t = window.__TAURI__;
@@ -68,7 +68,7 @@
       return t.core.invoke(cmd, args).catch(function (e) {
         if (warnedCmds[cmd]) return;
         warnedCmds[cmd] = true;
-        try { console.warn("[whatRust] " + cmd + " was refused"); } catch (e2) {}
+        try { console.warn("[Archiv] " + cmd + " was refused"); } catch (e2) {}
       });
     }
     return Promise.resolve();
@@ -130,17 +130,17 @@
     invoke("zoom_step", { action: action });
   }, { capture: true, passive: false });
 
-  // A small, keyboard-accessible account switcher owned by whatRust. It exposes
+  // A small, keyboard-accessible account switcher owned by Archiv. It exposes
   // only account names/unread counts and a request to focus an existing account.
   function mountAccountSwitcher() {
-    if (window.__WHATRUST_WINDOWS__ || window.__WHATRUST_SINGLE__) return;
-    if (!document.body || document.getElementById("__whatrust_accounts")) return;
+    if (window.__ARCHIV_WINDOWS__ || window.__ARCHIV_SINGLE__) return;
+    if (!document.body || document.getElementById("__archiv_accounts")) return;
     // Join the WhatsApp header's normal layout, so the control never covers
     // the navigation icons or conversations. Wait until the header is mounted.
     var header = document.querySelector("#side header, #app header");
     if (!header) return;
     var trigger = document.createElement("button");
-    trigger.id = "__whatrust_accounts";
+    trigger.id = "__archiv_accounts";
     trigger.type = "button";
     trigger.textContent = "⇄";
     trigger.title = L("Trocar conta do WhatsApp", "Switch WhatsApp account");
@@ -148,10 +148,10 @@
     trigger.setAttribute("aria-haspopup", "dialog");
     trigger.setAttribute("aria-expanded", "false");
     trigger.style.cssText = "position:static;display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;align-self:center;width:36px;height:36px;margin-inline-start:8px;padding:0;border:1px solid #00806966;border-radius:50%;background:#00806922;color:inherit;font:600 24px system-ui;line-height:1;cursor:pointer;outline-offset:3px";
-    var oldDialog = document.getElementById("__whatrust_accounts_dialog");
+    var oldDialog = document.getElementById("__archiv_accounts_dialog");
     if (oldDialog) oldDialog.remove();
     var dialog = document.createElement("dialog");
-    dialog.id = "__whatrust_accounts_dialog";
+    dialog.id = "__archiv_accounts_dialog";
     dialog.setAttribute("aria-label", L("Contas do WhatsApp", "WhatsApp accounts"));
     dialog.style.cssText = "border:0;border-radius:14px;padding:16px;min-width:260px;max-width:90vw;box-shadow:0 8px 36px #0006;font:14px system-ui;color:#222";
     var heading = document.createElement("h2"); heading.textContent = L("Contas do WhatsApp", "WhatsApp accounts");
@@ -270,9 +270,9 @@
     } catch (e) {}
   }
   function nativeNotify(title, body, icon) {
-    if(window.__whatrustLocked)return false;
-    var epoch=window.__whatrustNotificationEpoch||0;
-    function deliver(args){if(window.__WHATRUST_WINDOWS__)args.epoch=epoch;invoke("notify",args);}
+    if(window.__archivLocked)return false;
+    var epoch=window.__archivNotificationEpoch||0;
+    function deliver(args){if(window.__ARCHIV_WINDOWS__)args.epoch=epoch;invoke("notify",args);}
     title = String(title || "WhatsApp");
     body = String(body || "");
     var now = Date.now();
@@ -280,7 +280,7 @@
       if (now - recentNotif[k] > DEDUP_MS) delete recentNotif[k]; // prune stale keys
     }
     var key = title + " " + body;
-    if (!window.__WHATRUST_WINDOWS__ && recentNotif[key] && now - recentNotif[key] <= DEDUP_MS) return false;
+    if (!window.__ARCHIV_WINDOWS__ && recentNotif[key] && now - recentNotif[key] <= DEDUP_MS) return false;
     recentNotif[key] = now;
     var scheme = typeof icon === "string" && (/^(blob|data|https):/.exec(icon) || [])[1];
     if (!scheme) {
@@ -418,7 +418,7 @@
   // blur is on; without it, or on any error, the notification is unchanged.
   function privacyMask(title, options) {
     try {
-      var p = window.__whatrustPrivacy;
+      var p = window.__archivPrivacy;
       if (p && typeof p.mask === "function") return p.mask(title, options);
     } catch (e) {}
     return { title: title, options: options };
@@ -429,7 +429,7 @@
     var OriginalNotification = window.Notification;
     // Request the actual browser permission as well as advertising our own
     // bridge permission. A shim-only grant cannot enable worker notifications.
-    if (window.__WHATRUST_WINDOWS__ && OriginalNotification && OriginalNotification.requestPermission) {
+    if (window.__ARCHIV_WINDOWS__ && OriginalNotification && OriginalNotification.requestPermission) {
       Promise.resolve().then(function(){return OriginalNotification.permission === "granted" ? "granted" : OriginalNotification.requestPermission();}).then(function(permission){
         notePath("browser permission " + (permission === "granted" ? "granted" : "not granted; page fallback"));
       }).catch(function(){notePath("browser permission unavailable; page fallback");});
@@ -437,7 +437,7 @@
     function ShimNotification(title, options) {
       var masked = privacyMask(title, options);
       title = masked.title; options = masked.options;
-      if (window.__whatrustPreferNative && typeof OriginalNotification === "function" && OriginalNotification.permission === "granted") {
+      if (window.__archivPreferNative && typeof OriginalNotification === "function" && OriginalNotification.permission === "granted") {
         try {
           notePath("native Notification()");
           var notification = new OriginalNotification(title, options);
@@ -552,7 +552,7 @@
   // 2d) WhatsApp's own alert tones. The page plays message sounds through
   //     `new Audio(...)` elements it creates once and reuses for the whole
   //     session (WAWebNotificationTone and friends). Those are independent of
-  //     whatRust's notifications, so turning notifications off does not silence
+  //     Archiv's notifications, so turning notifications off does not silence
   //     them. Track the elements that constructor creates and mute only the
   //     bundled UI tones while the user has notification sounds off.
   //
@@ -562,7 +562,7 @@
   //     from static.whatsapp.net. A looped element — the incoming-call ringtone
   //     — is left alone.
   (function () {
-    var soundOn = window.__whatrustSound !== false;
+    var soundOn = window.__archivSound !== false;
     // Every element the Audio constructor made, held weakly: voice notes go
     // through `new Audio` too, and a plain list would keep each one (and its
     // decoded media) alive for the whole session.
@@ -615,7 +615,7 @@
       }
       if (soundOn) silencedByUs = [];
     }
-    window.__whatrustSetNotificationSound = apply;
+    window.__archivSetNotificationSound = apply;
     apply(soundOn);
   })();
 
@@ -648,7 +648,7 @@
       report();
     }, UNREAD_DEBOUNCE_MS);
   }
-  window.__whatrustReportUnread = report;
+  window.__archivReportUnread = report;
   function start() {
     try {
       var opts = { childList: true, characterData: true, subtree: true };
@@ -676,7 +676,7 @@
     start();
   }
 
-  // 3b) Download toast (issue #21). Rust calls __whatrustDownloadDone when a
+  // 3b) Download toast (issue #21). Rust calls __archivDownloadDone when a
   //     download finishes: {ok:true,id,name,canOpen} or {ok:false}. Show a small
   //     browser-style confirmation with Open / Show in folder, or the failure.
   //     It lives in a shadow root so WhatsApp's styles can't reach it, the file
@@ -693,7 +693,7 @@
       var body = document.body;
       if (!body) return null;
       dl.host = document.createElement("div");
-      dl.host.setAttribute("data-whatrust", "downloads");
+      dl.host.setAttribute("data-archiv", "downloads");
       dl.root = dl.host.attachShadow ? dl.host.attachShadow({ mode: "closed" }) : dl.host;
       var style = document.createElement("style");
       style.textContent = [
@@ -777,7 +777,7 @@
       arm();
       return true;
     };
-    window.__whatrustDownloadDone = function (d) {
+    window.__archivDownloadDone = function (d) {
       try {
         return dl.show(d);
       } catch (e) {
@@ -790,7 +790,7 @@
   //    On Linux the native webview does not reliably deliver OS file drops to the page,
   //    so Rust captures the drop (window.rs
   //    `register_drop_handler`) and STREAMS the file bytes here through
-  //    `__whatrustDropFeed` as begin/chunk/end/commit messages keyed by a drop id.
+  //    `__archivDropFeed` as begin/chunk/end/commit messages keyed by a drop id.
   //    macOS and Windows use native webview drops and do not enter this pipeline.
   //    Chunks arrive BATCHED ({op:"chunk", parts:[b64,b64,...]}) because a
   //    synchronous WebKit eval handler that decodes every chunk inline would freeze
@@ -821,11 +821,11 @@
   try {
     var drop = {};
     drop.log = function (m) {
-      try { console.log("[whatRust drop] " + m); } catch (e) {}
+      try { console.log("[Archiv drop] " + m); } catch (e) {}
       try { invoke("dlog", { msg: String(m).slice(0, 280) }); } catch (e) {}
     };
     drop.attachFailed = function () {
-      nativeNotify("whatRust", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again."));
+      nativeNotify("Archiv", L("Não foi possível anexar os arquivos. Use o botão de anexo (+) e tente novamente.", "Could not attach the files. Use the attach button (+) and try again."));
     };
     // Decode one base64 stanza to bytes. Modern WebKit (18.4+) has
     // Uint8Array.fromBase64 — ~10x faster than atob + a char loop on multi-MB
@@ -1142,7 +1142,7 @@
     // {op:"chunk",drop,file,b64}* -> {op:"end",drop,file} | {op:"abort",drop,file},
     // then one {op:"commit",drop,files}. Returns a string ack for commit (read by
     // eval_with_callback in Rust, proving the handler executed).
-    window.__whatrustDropFeed = function (msg) {
+    window.__archivDropFeed = function (msg) {
       try {
         if (!msg || typeof msg.drop !== "number") return "BADMSG";
         var st = drop.state(msg.drop);
@@ -1259,7 +1259,7 @@
     //        text/uri-list whose getData() is "" and with no files.
     //    Either way WhatsApp gets nothing to attach. When a paste carries no file
     //    and no plain text, ask Rust to read the system clipboard (clipboard.rs).
-    //    Copied files are streamed back through __whatrustDropFeed above, like a
+    //    Copied files are streamed back through __archivDropFeed above, like a
     //    drop; an image comes back as base64 PNG and goes through the same queue
     //    and composer routing as a dropped photo.
     //    Windows and macOS put pasted images and files in clipboardData.files, and

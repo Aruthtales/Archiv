@@ -65,7 +65,7 @@ const UPSELL_JS: &str = include_str!("../resources/upsell.js");
 /// Opens (or closes) the privacy blur panel in an account page (privacy.js).
 #[cfg(windows)]
 pub(crate) const PRIVACY_PANEL_JS: &str =
-    "window.__whatrustPrivacy&&window.__whatrustPrivacy.panel()";
+    "window.__archivPrivacy&&window.__archivPrivacy.panel()";
 /// Linux only: makes attaching a video work on WebKitGTK (see the file header).
 const MEDIA_JS: &str = if cfg!(target_os = "linux") {
     include_str!("../resources/media.js")
@@ -138,11 +138,11 @@ macro_rules! account_webview {
             .zoom_hotkeys_enabled(false)
             .initialization_script(crate::i18n::init_script())
             .initialization_script(if cfg!(windows) {
-                format!("window.__WHATRUST_WINDOWS__=true;window.__whatrustNotificationEpoch={};window.__whatrustLocked={};",$app.state::<crate::notify::Recent>().epoch(),!crate::lock::is_unlocked($app))
+                format!("window.__ARCHIV_WINDOWS__=true;window.__archivNotificationEpoch={};window.__archivLocked={};",$app.state::<crate::notify::Recent>().epoch(),!crate::lock::is_unlocked($app))
             } else if crate::sessions::enabled() {
                 // Linux/macOS single-window mode: header switcher instead of
                 // the legacy in-page one; notifications keep their own path.
-                "window.__WHATRUST_SINGLE__=true;".to_string()
+                "window.__ARCHIV_SINGLE__=true;".to_string()
             } else {
                 String::new()
             })
@@ -150,12 +150,12 @@ macro_rules! account_webview {
                 ""
             } else {
                 // Issue #95: keep the page's header untouched.
-                "window.__WHATRUST_NO_OVERLAY=true;"
+                "window.__ARCHIV_NO_OVERLAY=true;"
             })
             // bridge.js mutes WhatsApp's own alert tones and reads this before
             // the page's sound modules create their Audio elements.
             .initialization_script(format!(
-                "window.__whatrustSound={};",
+                "window.__archivSound={};",
                 sound_on($app, &$label)
             ))
             .initialization_script(include_str!("../resources/integration.js"))
@@ -174,7 +174,7 @@ macro_rules! account_webview {
                 ""
             })
             // Drag-and-drop is done by capturing the OS drop in Rust and streaming the file
-            // into the page (see `register_drop_handler` + bridge.js `__whatrustDropFeed`).
+            // into the page (see `register_drop_handler` + bridge.js `__archivDropFeed`).
             // We deliberately KEEP Tauri's drag-drop handler enabled (except on Windows, see
             // below): on Linux/webkit2gtk the
             // native webview never delivers a file drop into the page DOM (broken on Wayland;
@@ -442,7 +442,7 @@ pub(crate) fn build_account_window(
     let icon = crate::appicon::for_account(app, &account.id);
 
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
-        .title(format!("whatRust — {}", account.name))
+        .title(format!("Archiv — {}", account.name))
         .inner_size(1100.0, 800.0)
         .min_inner_size(560.0, 480.0)
         .decorations(crate::decorations::show(app))
@@ -887,7 +887,7 @@ pub fn apply_notification_sound(app: &AppHandle, global: bool) {
         let on = global && a.notifications;
         if let Some(v) = app.get_webview(&accounts::window_label(&a.id)) {
             let _ = v.eval(format!(
-                "window.__whatrustSetNotificationSound&&window.__whatrustSetNotificationSound({on});"
+                "window.__archivSetNotificationSound&&window.__archivSetNotificationSound({on});"
             ));
         }
     }
@@ -923,7 +923,7 @@ const CHUNKS_PER_EVAL: usize = 2;
 /// drops to the page directly. A dedicated FIFO worker per account window reads and
 /// streams drops off the UI thread in OS event order, so a later small drop cannot
 /// commit before an earlier large one. Messages reach the page-side
-/// `__whatrustDropFeed` (bridge.js) as begin/chunk/end operations keyed by a
+/// `__archivDropFeed` (bridge.js) as begin/chunk/end operations keyed by a
 /// process-unique drop id, then committed; bridge.js rebuilds the `File`s and hands
 /// them to WhatsApp's own attach flow. The commit runs through `eval_with_callback`,
 /// so "the page actually executed the handler" is confirmed instead of assumed, and
@@ -1194,25 +1194,25 @@ enum StreamAbort {
 fn drop_msg_begin(drop_id: u64, idx: usize, name: &str, mime: &str, len: u64) -> String {
     let name_json = serde_json::to_string(name).unwrap_or_else(|_| "\"file\"".into());
     format!(
-        "window.__whatrustDropFeed&&window.__whatrustDropFeed({{op:\"begin\",drop:{drop_id},file:{idx},name:{name_json},type:\"{mime}\",size:{len}}});"
+        "window.__archivDropFeed&&window.__archivDropFeed({{op:\"begin\",drop:{drop_id},file:{idx},name:{name_json},type:\"{mime}\",size:{len}}});"
     )
 }
 
 fn drop_msg_chunk_prefix_parts(drop_id: u64, idx: usize) -> String {
-    format!("window.__whatrustDropFeed&&window.__whatrustDropFeed({{op:\"chunk\",drop:{drop_id},file:{idx},parts:[")
+    format!("window.__archivDropFeed&&window.__archivDropFeed({{op:\"chunk\",drop:{drop_id},file:{idx},parts:[")
 }
 
 const DROP_MSG_CHUNK_SUFFIX_PARTS: &str = "]});";
 
 fn drop_msg_end(drop_id: u64, idx: usize) -> String {
     format!(
-        "window.__whatrustDropFeed&&window.__whatrustDropFeed({{op:\"end\",drop:{drop_id},file:{idx}}});"
+        "window.__archivDropFeed&&window.__archivDropFeed({{op:\"end\",drop:{drop_id},file:{idx}}});"
     )
 }
 
 fn drop_msg_abort(drop_id: u64, idx: usize) -> String {
     format!(
-        "window.__whatrustDropFeed&&window.__whatrustDropFeed({{op:\"abort\",drop:{drop_id},file:{idx}}});"
+        "window.__archivDropFeed&&window.__archivDropFeed({{op:\"abort\",drop:{drop_id},file:{idx}}});"
     )
 }
 
@@ -1220,7 +1220,7 @@ fn drop_msg_commit(drop_id: u64, files: usize) -> String {
     // Ternary (not &&) so a missing handler yields a distinguishable "NOHANDLER"
     // ack through eval_with_callback instead of silently evaluating to undefined.
     format!(
-        "window.__whatrustDropFeed?window.__whatrustDropFeed({{op:\"commit\",drop:{drop_id},files:{files}}}):\"NOHANDLER\""
+        "window.__archivDropFeed?window.__archivDropFeed({{op:\"commit\",drop:{drop_id},files:{files}}}):\"NOHANDLER\""
     )
 }
 
@@ -1711,9 +1711,9 @@ fn enable_webview_media(win: &tauri::Webview) {
                 // video sending and calling ("please update your browser").
                 // Turning quirks off lets CHROME_UA through unmodified.
                 settings.set_property("enable-site-specific-quirks", false);
-                // Opt-in inspector for live diagnosis: run `WHATRUST_DEVTOOLS=1
-                // whatrust` and right-click > Inspect Element.
-                if std::env::var_os("WHATRUST_DEVTOOLS").is_some() {
+                // Opt-in inspector for live diagnosis: run `ARCHIV_DEVTOOLS=1
+                // archiv` and right-click > Inspect Element.
+                if std::env::var_os("ARCHIV_DEVTOOLS").is_some() {
                     settings.set_property("enable-developer-extras", true);
                 }
             }
@@ -1810,7 +1810,7 @@ pub fn native_report(app: &AppHandle, id: &str, action: &str) {
 /// notifications raised in the page itself; one raised from a worker never
 /// reached it, so a v0.6.4 tester got a toast for WhatsApp's test notification
 /// but none for real messages. WebView2's `NotificationReceived` sees those too:
-/// it is turned into a whatRust toast (lock-aware, de-duplicated) instead of
+/// it is turned into a Archiv toast (lock-aware, de-duplicated) instead of
 /// WebView2's own popup.
 /// Whether a permission request comes from WhatsApp's own origin.
 #[cfg(any(target_os = "windows", test))]
@@ -2125,14 +2125,14 @@ pub fn toggle_decision(active_visible: Option<bool>) -> ToggleAct {
 pub fn toggle_privacy_blur(app: &AppHandle) {
     for (label, view) in app.webviews() {
         if crate::accounts::id_from_label(&label).is_some() {
-            let _ = view.eval("window.__whatrustPrivacy&&window.__whatrustPrivacy.toggle()");
+            let _ = view.eval("window.__archivPrivacy&&window.__archivPrivacy.toggle()");
         }
     }
 }
 
 /// Toggle the active account window: hide it if visible, otherwise show + focus it.
 /// The "show" path goes through `show_active`, which defers to the lock screen when
-/// the app is locked — so a toggle (e.g. an OS-bound `whatrust --toggle` on Wayland,
+/// the app is locked — so a toggle (e.g. an OS-bound `archiv --toggle` on Wayland,
 /// where in-process global hotkeys can't fire) can NEVER reveal an account window
 /// while locked. The "hide" path only triggers when an account window is visible,
 /// which cannot happen while locked.
@@ -2222,7 +2222,7 @@ fn open_settings_legacy(app: &AppHandle) {
     }
     match WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .initialization_script(crate::i18n::init_script())
-        .title(tr("whatRust — Configurações"))
+        .title(tr("Archiv — Configurações"))
         .inner_size(440.0, 680.0)
         .min_inner_size(440.0, 520.0)
         .decorations(crate::decorations::show(app))
@@ -2363,7 +2363,7 @@ mod tests {
     fn write_temp(tag: &str, bytes: &[u8]) -> std::path::PathBuf {
         use std::io::Write;
         let p = std::env::temp_dir().join(format!(
-            "whatrust_test_{}_{}_{tag}",
+            "archiv_test_{}_{}_{tag}",
             std::process::id(),
             bytes.len()
         ));
@@ -2424,7 +2424,7 @@ mod tests {
     fn plan_drop_applies_per_file_and_total_caps_with_feedback() {
         let small = write_temp("ok.mp4", &[1u8; 32]);
         let dir = std::env::temp_dir();
-        let missing = std::path::PathBuf::from("/nonexistent/whatrust/gone.bin");
+        let missing = std::path::PathBuf::from("/nonexistent/archiv/gone.bin");
         let (planned, skips) = plan_drop(&[small.clone(), dir, missing]);
         let _ = std::fs::remove_file(&small);
         assert_eq!(planned.len(), 1);
@@ -2446,7 +2446,7 @@ mod tests {
         // planned (the old `take(30)` burned slots on the invalid entries).
         let valid = write_temp("late.png", &[9u8; 8]);
         let mut paths: Vec<std::path::PathBuf> = (0..MAX_DROP_FILES)
-            .map(|i| std::path::PathBuf::from(format!("/nonexistent/whatrust/{i}.bin")))
+            .map(|i| std::path::PathBuf::from(format!("/nonexistent/archiv/{i}.bin")))
             .collect();
         paths.push(valid.clone());
         let (planned, skips) = plan_drop(&paths);
@@ -2469,7 +2469,7 @@ mod tests {
         let mut paths = Vec::new();
         for i in 0..3 {
             let p = dir.join(format!(
-                "whatrust_test_{}_budget_{i}.bin",
+                "archiv_test_{}_budget_{i}.bin",
                 std::process::id()
             ));
             let f = std::fs::File::create(&p).unwrap();
@@ -2497,7 +2497,7 @@ mod tests {
     #[test]
     fn drop_messages_are_well_formed_and_guarded() {
         let begin = drop_msg_begin(7, 0, "a \"quoted\" name.mp4", "video/mp4", 42);
-        assert!(begin.starts_with("window.__whatrustDropFeed&&"));
+        assert!(begin.starts_with("window.__archivDropFeed&&"));
         assert!(
             begin.contains("\\\"quoted\\\""),
             "name must be JSON-escaped"
@@ -2510,7 +2510,7 @@ mod tests {
         // Commit uses a ternary so a missing handler acks "NOHANDLER" instead of
         // silently evaluating to undefined.
         let commit = drop_msg_commit(7, 3);
-        assert!(commit.contains("?window.__whatrustDropFeed("));
+        assert!(commit.contains("?window.__archivDropFeed("));
         assert!(commit.ends_with(":\"NOHANDLER\""));
     }
 
@@ -2606,8 +2606,8 @@ mod tests {
         use super::{new_window_route, NewWindowRoute};
         let route = |u: &str| new_window_route(&u.parse().unwrap());
         assert_eq!(
-            route("https://github.com/karem505/whatRust"),
-            NewWindowRoute::External("https://github.com/karem505/whatRust".parse().unwrap())
+            route("https://github.com/Aruthtales/Archiv"),
+            NewWindowRoute::External("https://github.com/Aruthtales/Archiv".parse().unwrap())
         );
         assert!(matches!(route("mailto:a@b.c"), NewWindowRoute::External(_)));
         assert_eq!(

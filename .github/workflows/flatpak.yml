@@ -19,9 +19,9 @@ jobs:
           submodules: recursive
       - uses: flatpak/flatpak-github-actions/flatpak-builder@401fe28a8384095fc1531b9d320b292f0ee45adb # v6.7
         with:
-          bundle: whatRust_x86_64.flatpak
-          manifest-path: io.github.karem505.whatRust.yml
+          bundle: Archiv_x86_64.flatpak
+          manifest-path: io.github.aruthtales.Archiv.yml
           branch: stable
-          cache-key: whatrust-flatpak-${{ github.sha }}
+          cache-key: archiv-flatpak-${{ github.sha }}
           arch: x86_64
           verbose: true

@@ -1,14 +1,14 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=whatRust
+Name=Archiv
 Comment=Lightweight unofficial WhatsApp Web client
-Icon=io.github.karem505.whatRust
-Exec=whatrust %u
+Icon=io.github.aruthtales.Archiv
+Exec=archiv %u
 Terminal=false
 MimeType=x-scheme-handler/whatsapp;
 Categories=Network;InstantMessaging;
 Keywords=WhatsApp;WhatsApp Web;chat;messaging;multi-account;
-StartupWMClass=whatrust
+StartupWMClass=archiv
 X-GNOME-UsesNotifications=true
-X-Flatpak=io.github.karem505.whatRust
+X-Flatpak=io.github.aruthtales.Archiv

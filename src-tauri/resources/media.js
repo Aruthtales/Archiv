@@ -2,9 +2,9 @@
 // to one audio stream (sections 5 and 6), and keep its alert sounds from
 // leaving a media player in the desktop's media controls (section 7).
 //
-// whatRust presents itself to WhatsApp Web as Chrome on Linux, so WhatsApp runs
+// Archiv presents itself to WhatsApp Web as Chrome on Linux, so WhatsApp runs
 // its Chromium code paths on WebKitGTK, where three engine behaviours differ.
-// Each was reproduced in a bare WebKitGTK 2.54 WebView, outside whatRust:
+// Each was reproduced in a bare WebKitGTK 2.54 WebView, outside Archiv:
 //
 // 1. A `blob:` video loaded with `preload=auto` (the default) is read through a
 //    buffering queue that hands the demuxer corrupted bytes: bogus MP4 atoms,
@@ -29,8 +29,8 @@
 (function () {
   "use strict";
   if (window.location.origin !== "https://web.whatsapp.com") return;
-  if (window.__whatrustMedia) return;
-  window.__whatrustMedia = true;
+  if (window.__archivMedia) return;
+  window.__archivMedia = true;
   function note(m) {
     try {
       var t = window.__TAURI__;
@@ -53,7 +53,7 @@
     function park(el) {
       if (!(el instanceof HTMLVideoElement) || el.isConnected || el.parentNode || !document.body) return;
       var box = document.createElement("div");
-      setAttr.call(box, "data-whatrust", "video-park");
+      setAttr.call(box, "data-archiv", "video-park");
       setAttr.call(box, "aria-hidden", "true");
       box.style.cssText = PARK;
       box.appendChild(el);
@@ -206,7 +206,7 @@
   // WebKitGTK keeps one PulseAudio/PipeWire stream open for every <audio> that
   // was played and then paused, for as long as the page holds the element.
   // WhatsApp keeps its UI sounds and every voice message it played around
-  // paused, so the system volume mixer filled with «whatrust» entries
+  // paused, so the system volume mixer filled with «archiv» entries
   // (reproduced in a bare WebKitGTK 2.54 WebView: 6 sounds played and paused =
   // 5 open streams; one that ends by itself frees its own). Shortly after an
   // element stops, drop its media (that closes the stream) and put the source
@@ -228,7 +228,7 @@
     if (typeof HTMLAudioElement !== "function" || !asrc || !asrc.get || !asrc.set || !nativePause || !nativePlay || !nativeLoad) {
       note("idle audio release: unsupported engine");
     } else {
-      var IDLE_MS = window.__whatrustIdleAudioMs || 1500;
+      var IDLE_MS = window.__archivIdleAudioMs || 1500;
       var parked = new WeakMap(); // element -> { src, time, duration, blob }
       var alias = new WeakMap();  // element playing from our own URL -> { pageSrc, own, blob }
       var timers = new WeakMap();
@@ -570,7 +570,7 @@
         var frame = null, copy;
         try {
           frame = document.createElement("iframe");
-          setAttr7.call(frame, "data-whatrust", "alert-sound");
+          setAttr7.call(frame, "data-archiv", "alert-sound");
           setAttr7.call(frame, "aria-hidden", "true");
           frame.style.cssText = "display:none";
           (document.body || document.documentElement).appendChild(frame);

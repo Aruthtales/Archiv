@@ -1,12 +1,12 @@
 //! Settings → Appearance → Theme: `system` (default), `light` or `dark`.
 //!
-//! `system` keeps today's behaviour: whatRust's own pages (settings, shell,
+//! `system` keeps today's behaviour: Archiv's own pages (settings, shell,
 //! dialogs, lock screen) follow the theme WhatsApp Web reports for the active
 //! account (see `integration.js`), falling back to the OS colour scheme.
 //!
 //! `light` / `dark` set the app-wide native theme, which the webviews expose
 //! as `prefers-color-scheme`. WhatsApp Web follows it when its own theme is
-//! "System default"; whatRust's pages always follow it.
+//! "System default"; Archiv's pages always follow it.
 
 use std::sync::Mutex;
 use tauri::{AppHandle, Theme};
@@ -32,7 +32,7 @@ fn native(setting: &str) -> Option<Theme> {
     }
 }
 
-/// Theme for whatRust's own pages (`data-theme`): a forced setting wins over
+/// Theme for Archiv's own pages (`data-theme`): a forced setting wins over
 /// the theme detected in WhatsApp's page; with neither, `system` lets the
 /// pages' CSS follow `prefers-color-scheme`.
 pub fn resolve(setting: &str, detected: Option<String>) -> String {

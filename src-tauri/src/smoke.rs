@@ -120,19 +120,19 @@ pub fn start(app: &AppHandle) {
             // WhatsApp view must still allow opening the local account panel.
             crate::dlog::log("smoke: logged_out_profile_has_management_access");
             result.push(json!({"test":"logged_out_profile_has_management_access","pass":app.get_webview("shell-main").is_some()&&crate::accounts::startup_account(&f).is_some()}));
-            eval(&app, &label, "window.__whatrustSmokeToken='same-live-view'")?;
+            eval(&app, &label, "window.__archivSmokeToken='same-live-view'")?;
             crate::sessions::detach(&app, &a.id)?;
             crate::dlog::log("smoke: detach_without_recreate");
-            result.push(json!({"test":"detach_without_recreate","pass":app.get_webview(&label).unwrap().window().label().starts_with("detached-")&&eval(&app,&label,"window.__whatrustSmokeToken==='same-live-view'")?=="true"}));
+            result.push(json!({"test":"detach_without_recreate","pass":app.get_webview(&label).unwrap().window().label().starts_with("detached-")&&eval(&app,&label,"window.__archivSmokeToken==='same-live-view'")?=="true"}));
             crate::sessions::attach(&app, &a.id)?;
             crate::dlog::log("smoke: reattach_preserves_view");
-            result.push(json!({"test":"reattach_preserves_view","pass":app.get_webview(&label).unwrap().window().label()=="main"&&eval(&app,&label,"window.__whatrustSmokeToken==='same-live-view'")?=="true"}));
+            result.push(json!({"test":"reattach_preserves_view","pass":app.get_webview(&label).unwrap().window().label()=="main"&&eval(&app,&label,"window.__archivSmokeToken==='same-live-view'")?=="true"}));
             let second_label = crate::accounts::window_label(&b.id);
             crate::sessions::activate(&app, &label);
             eval(
                 &app,
                 &second_label,
-                "window.__whatrustCloseSmokeToken='preserve-close-view'",
+                "window.__archivCloseSmokeToken='preserve-close-view'",
             )?;
             crate::sessions::detach(&app, &b.id)?;
             app.get_window(&format!("detached-{}", b.id))
@@ -147,7 +147,7 @@ pub fn start(app: &AppHandle) {
                     && visible(&app, &label).unwrap_or(false)
                     && !visible(&app, &second_label).unwrap_or(true)
             });
-            result.push(json!({"test":"closing_detached_window_preserves_main_account","pass":returned_to_main_without_stealing_selection&&eval(&app,&second_label,"window.__whatrustCloseSmokeToken==='preserve-close-view'")?=="true"}));
+            result.push(json!({"test":"closing_detached_window_preserves_main_account","pass":returned_to_main_without_stealing_selection&&eval(&app,&second_label,"window.__archivCloseSmokeToken==='preserve-close-view'")?=="true"}));
             for cycle in 0..12 {
                 crate::sessions::schedule_layout(&app, "main");
                 crate::sessions::detach(&app, &b.id)?;
@@ -253,7 +253,7 @@ pub fn start(app: &AppHandle) {
             crate::notify::from_account(
                 &app,
                 &label,
-                "Teste isolado do whatRust",
+                "Teste isolado do Archiv",
                 "Verificação do envio ao Windows; nenhum contato recebeu mensagem.",
                 None,
                 crate::notify::Source::Test,
@@ -277,7 +277,7 @@ pub fn start(app: &AppHandle) {
             host.minimize().map_err(|e| e.to_string())?;
             result.push(json!({"test":"minimized_account_is_not_foreground","pass":wait_until(||host.is_minimized().unwrap_or(false))&&!crate::sessions::account_focused(&app,&label)}));
             result.push(json!({"test":"minimized_document_is_hidden","pass":wait_until(||eval(&app,&label,"document.hidden").ok().as_deref()==Some("true"))}));
-            let context=eval(&app,&label,"JSON.stringify({hidden:document.hidden,focused:document.hasFocus(),preferNative:window.__whatrustPreferNative,permission:Notification.permission})")?;
+            let context=eval(&app,&label,"JSON.stringify({hidden:document.hidden,focused:document.hasFocus(),preferNative:window.__archivPreferNative,permission:Notification.permission})")?;
             crate::dlog::log(&format!("smoke: minimized browser context {context}"));
             for (test, hide) in [
                 ("page_notification_while_minimized", false),
@@ -293,7 +293,7 @@ pub fn start(app: &AppHandle) {
                     .iter()
                     .filter(|n| n.source == crate::notify::Source::WebView2)
                     .count();
-                eval(&app,&label,"new Notification('Teste isolado do whatRust',{body:'Verificação da rota do navegador com janela oculta.'});true")?;
+                eval(&app,&label,"new Notification('Teste isolado do Archiv',{body:'Verificação da rota do navegador com janela oculta.'});true")?;
                 let delivered = wait_until(|| {
                     app.state::<crate::notify::Recent>()
                         .records()
@@ -500,7 +500,7 @@ pub fn start(app: &AppHandle) {
             })
             .map_err(|e| e.to_string())?;
             let recovered = rx.recv_timeout(Duration::from_secs(12)).is_ok();
-            let log = std::env::var_os("WHATRUST_SMOKE_REPORT")
+            let log = std::env::var_os("ARCHIV_SMOKE_REPORT")
                 .map(std::path::PathBuf::from)
                 .map(|p| p.with_extension("log"));
             result.push(json!({"test":"ui_heartbeat_detects_stall_and_recovers","pass":recovered&&wait_until(||log.as_ref().and_then(|p|std::fs::read_to_string(p).ok()).is_some_and(|s|s.contains("ui: heartbeat delayed;")&&s.contains("ui: heartbeat recovered")))}));
@@ -512,7 +512,7 @@ pub fn start(app: &AppHandle) {
             result.push(json!({"test":"native_smoke","pass":false,"error":e}));
         }
         let passed = result.iter().all(|r| r["pass"] == true);
-        if let Some(path) = std::env::var_os("WHATRUST_SMOKE_REPORT") {
+        if let Some(path) = std::env::var_os("ARCHIV_SMOKE_REPORT") {
             let _ = std::fs::write(
                 path,
                 serde_json::to_string_pretty(&json!({"passed":passed,"checks":result})).unwrap(),

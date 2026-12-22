@@ -1,8 +1,8 @@
-id: io.github.karem505.whatRust
+id: io.github.aruthtales.Archiv
 runtime: org.gnome.Platform
 runtime-version: '50'
 sdk: org.gnome.Sdk
-command: whatrust
+command: archiv
 
 finish-args:
   - --share=network
@@ -30,14 +30,14 @@ finish-args:
 modules:
   - flatpak/shared-modules/libayatana-appindicator/libayatana-appindicator-gtk3.json
 
-  - name: whatrust
+  - name: archiv
     buildsystem: simple
     build-options:
       env:
-        CARGO_HOME: /run/build/whatrust/cargo
+        CARGO_HOME: /run/build/archiv/cargo
         CARGO_NET_OFFLINE: 'true'
-        PATH: /run/build/whatrust/rust/bin:/usr/bin
-        TAURI_CONFIG: '{"identifier":"io.github.karem505.whatRust"}'
+        PATH: /run/build/archiv/rust/bin:/usr/bin
+        TAURI_CONFIG: '{"identifier":"io.github.aruthtales.Archiv"}'
     sources:
       - type: archive
         url: https://static.rust-lang.org/dist/2025-11-10/rust-1.91.1-x86_64-unknown-linux-gnu.tar.xz
@@ -65,17 +65,17 @@ modules:
         path: LICENSE
       - flatpak/cargo-sources.json
       - type: file
-        path: flatpak/io.github.karem505.whatRust.desktop
+        path: flatpak/io.github.aruthtales.Archiv.desktop
       - type: file
-        path: flatpak/io.github.karem505.whatRust.metainfo.xml
+        path: flatpak/io.github.aruthtales.Archiv.metainfo.xml
       - type: file
-        path: flatpak/io.github.karem505.whatRust.svg
+        path: flatpak/io.github.aruthtales.Archiv.svg
     build-commands:
-      - ./rust-toolchain/install.sh --prefix=/run/build/whatrust/rust --without=rust-docs --disable-ldconfig
+      - ./rust-toolchain/install.sh --prefix=/run/build/archiv/rust --without=rust-docs --disable-ldconfig
       - cargo --offline fetch --locked --manifest-path src-tauri/Cargo.toml
       - cargo --offline build --release --locked --manifest-path src-tauri/Cargo.toml
-      - install -Dm755 src-tauri/target/release/whatrust /app/bin/whatrust
-      - install -Dm644 io.github.karem505.whatRust.desktop /app/share/applications/io.github.karem505.whatRust.desktop
-      - install -Dm644 io.github.karem505.whatRust.metainfo.xml /app/share/metainfo/io.github.karem505.whatRust.metainfo.xml
-      - install -Dm644 io.github.karem505.whatRust.svg /app/share/icons/hicolor/scalable/apps/io.github.karem505.whatRust.svg
-      - install -Dm644 LICENSE /app/share/licenses/io.github.karem505.whatRust/LICENSE
+      - install -Dm755 src-tauri/target/release/archiv /app/bin/archiv
+      - install -Dm644 io.github.aruthtales.Archiv.desktop /app/share/applications/io.github.aruthtales.Archiv.desktop
+      - install -Dm644 io.github.aruthtales.Archiv.metainfo.xml /app/share/metainfo/io.github.aruthtales.Archiv.metainfo.xml
+      - install -Dm644 io.github.aruthtales.Archiv.svg /app/share/icons/hicolor/scalable/apps/io.github.aruthtales.Archiv.svg
+      - install -Dm644 LICENSE /app/share/licenses/io.github.aruthtales.Archiv/LICENSE

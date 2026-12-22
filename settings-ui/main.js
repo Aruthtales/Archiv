@@ -2,7 +2,7 @@ const invoke = window.__TAURI__.core.invoke;
 const LANGS = ["pt-BR", "en", "es", "ar", "id"];
 const BOOLS = ["close_to_tray", "start_minimized", "autostart", "notifications", "notification_sound", "suppress_web_notification_sounds", "hotkey_enabled", "blur_hotkey_enabled", "menu_bar_icon", "menubar_only", "hide_dock_icon", "notify_when_focused", "notify_active_chat", "respect_muted", "quiet_hours", "single_window", "auto_update_check", "auto_update_install", "hide_app_banner", "page_overlays", "show_unread_counts", "show_profile_picker"];
 const ZOOM_DEFAULT = 1;
-const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o whatRust.";
+const SINGLE_WINDOW_SUBTITLE = "Uma janela com um seletor de contas; as contas ocultas continuam conectadas. Requer reiniciar o Archiv.";
 
 // The menu-bar rows are macOS-only. get_settings reports the OS this build targets
 // in `platform`; the rows start hidden and appear here once it is known.
@@ -12,7 +12,7 @@ function setMacRows(visible) {
 
 // The "Show menu bar icon" subtitle as authored in the markup; kept so it can
 // be restored when menu-bar-only is turned back off.
-const MENU_ICON_SUBTITLE = "Quando desativado, clique no ícone do Dock para abrir o whatRust";
+const MENU_ICON_SUBTITLE = "Quando desativado, clique no ícone do Dock para abrir o Archiv";
 
 // In menu-bar-only mode the tray icon is the app's only entry point and the
 // backend keeps it visible, so the switch is locked on.
@@ -176,7 +176,7 @@ async function load() {
   document.getElementById("rendering").value = s.rendering === "software" ? "software" : "auto";
   document.getElementById("rendering_subtitle").textContent = s.legacy_gpu
     ? t("Placa de vídeo antiga detectada: o modo automático já renderiza sem GPU.")
-    : "Use o modo compatível se a janela ficar em branco em placas de vídeo antigas. Vale ao reiniciar o whatRust.";
+    : "Use o modo compatível se a janela ficar em branco em placas de vídeo antigas. Vale ao reiniciar o Archiv.";
   if (/Win/.test(navigator.platform || navigator.userAgent)) {
     const startupRow = document.getElementById("start_minimized").closest("label");
     startupRow.querySelector(".row-title").textContent = "Iniciar minimizado com o Windows";
@@ -207,8 +207,8 @@ async function load() {
   const swNote = document.getElementById("single_window_subtitle");
   if (s.single_window_supported && !!s.single_window !== !!s.single_window_active) {
     swNote.textContent = s.single_window && s.menubar_only
-      ? "Reinicie o whatRust para aplicar. O modo somente barra de menus tem prioridade sobre esta opção."
-      : "Reinicie o whatRust para aplicar a mudança.";
+      ? "Reinicie o Archiv para aplicar. O modo somente barra de menus tem prioridade sobre esta opção."
+      : "Reinicie o Archiv para aplicar a mudança.";
   } else {
     swNote.textContent = SINGLE_WINDOW_SUBTITLE;
   }
@@ -309,7 +309,7 @@ async function save() {
       note.textContent = "Alterações salvas ✓";
       setTimeout(() => (note.textContent = ""), 1500);
     }
-    window.dispatchEvent(new Event("whatrust:settings-saved"));
+    window.dispatchEvent(new Event("archiv:settings-saved"));
     return true;
   } catch (e) {
     note.textContent = String(e);
@@ -453,7 +453,7 @@ async function loadAccounts() {
 
 // Code contributors, credited on the About page. Links open in the browser
 // through the backend, which builds the github.com address itself.
-const CONTRIBUTORS = ["karem505", "matheuscardosoj", "janbridley", "maerlin", "LILQK", "vrieza", "t43riz"];
+const CONTRIBUTORS = ["Aruthtales", "matheuscardosoj", "janbridley", "maerlin", "LILQK", "vrieza", "t43riz"];
 function renderContributors() {
   const list = document.getElementById("contributors");
   if (!list) return;

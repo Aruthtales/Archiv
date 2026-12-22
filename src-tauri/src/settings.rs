@@ -20,7 +20,7 @@ pub struct Settings {
     pub notification_sound: bool,
     /// Windows: a sound file (WAV, MP3, M4A, WMA…) played instead of Windows'
     /// own toast sound. `None` keeps Windows' sound. Toasts of an unpackaged
-    /// app cannot point at a file, so the toast goes silent and whatRust plays
+    /// app cannot point at a file, so the toast goes silent and Archiv plays
     /// the file itself (see `sound`). A file that has gone away falls back to
     /// Windows' sound.
     pub notification_sound_file: Option<String>,
@@ -84,7 +84,7 @@ pub struct Settings {
     /// an account page is created, so a change applies after a restart. On by
     /// default: both people in the issue asked for it.
     pub hide_app_banner: bool,
-    /// Show whatRust's own controls (account switcher, settings gear) inside
+    /// Show Archiv's own controls (account switcher, settings gear) inside
     /// WhatsApp's header (issue #95). Off leaves the page's DOM and CSS alone.
     /// Read when an account page is created, so a change applies after a
     /// restart. On by default.
@@ -101,7 +101,7 @@ pub struct Settings {
     /// Unload an account page that has not been opened for this many hours
     /// (0 = never). It reloads when switched to; asleep, it gets no messages.
     pub sleep_idle_hours: u32,
-    /// Do Not Disturb: no whatRust notifications between `quiet_start` and
+    /// Do Not Disturb: no Archiv notifications between `quiet_start` and
     /// `quiet_end` (local time, "HH:MM"; the window may cross midnight).
     pub quiet_hours: bool,
     pub quiet_start: String,
@@ -356,9 +356,9 @@ fn flatpak_autostart_entry(flatpak_id: &str) -> String {
         "[Desktop Entry]\n\
          Type=Application\n\
          Version=1.0\n\
-         Name=whatRust\n\
-         Comment=Start whatRust minimized\n\
-         Exec=flatpak run --command=whatrust {flatpak_id} --minimized\n\
+         Name=Archiv\n\
+         Comment=Start Archiv minimized\n\
+         Exec=flatpak run --command=archiv {flatpak_id} --minimized\n\
          Icon={flatpak_id}\n\
          Terminal=false\n\
          X-GNOME-Autostart-enabled=true\n\
@@ -621,23 +621,23 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn flatpak_id_validation_blocks_path_and_desktop_entry_injection() {
-        assert!(is_valid_flatpak_id("io.github.karem505.whatRust"));
+        assert!(is_valid_flatpak_id("io.github.aruthtales.Archiv"));
         assert!(!is_valid_flatpak_id("../../autostart"));
-        assert!(!is_valid_flatpak_id("io.github.karem505.whatRust\nExec=sh"));
-        assert!(!is_valid_flatpak_id("io..whatRust"));
-        assert!(!is_valid_flatpak_id("io.github.505whatRust"));
+        assert!(!is_valid_flatpak_id("io.github.aruthtales.Archiv\nExec=sh"));
+        assert!(!is_valid_flatpak_id("io..Archiv"));
+        assert!(!is_valid_flatpak_id("io.github.505Archiv"));
     }
 
     #[cfg(target_os = "linux")]
     #[test]
     fn flatpak_autostart_entry_reenters_the_sandbox() {
-        let entry = flatpak_autostart_entry("io.github.karem505.whatRust");
+        let entry = flatpak_autostart_entry("io.github.aruthtales.Archiv");
         assert!(entry.contains(
-            "Exec=flatpak run --command=whatrust io.github.karem505.whatRust --minimized"
+            "Exec=flatpak run --command=archiv io.github.aruthtales.Archiv --minimized"
         ));
-        assert!(entry.contains("Icon=io.github.karem505.whatRust"));
-        assert!(entry.contains("X-Flatpak=io.github.karem505.whatRust"));
-        assert!(!entry.contains("Exec=/app/bin/whatrust"));
+        assert!(entry.contains("Icon=io.github.aruthtales.Archiv"));
+        assert!(entry.contains("X-Flatpak=io.github.aruthtales.Archiv"));
+        assert!(!entry.contains("Exec=/app/bin/archiv"));
     }
 
     #[test]

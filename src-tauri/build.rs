@@ -1,5 +1,5 @@
 fn main() {
-    // An app permission manifest: every whatRust command gets `allow-<command>` /
+    // An app permission manifest: every Archiv command gets `allow-<command>` /
     // `deny-<command>` permissions, and the files in `capabilities/` grant each
     // window exactly the commands it uses. Without it no capability could grant
     // a command to the remote WhatsApp page, and Tauri rejects every custom

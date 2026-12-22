@@ -1,8 +1,8 @@
 (function () {
   "use strict";
   if (window.location.origin !== "https://web.whatsapp.com") return;
-  if (window.__whatrustPrivacy) return;
-  var KEY = "whatrust.privacy.v2", STYLE_ID = "__whatrust_privacy_style";
+  if (window.__archivPrivacy) return;
+  var KEY = "archiv.privacy.v2", STYLE_ID = "__archiv_privacy_style";
   // Interface language, injected by Rust (window.__WR_LANG) before page load.
   function L(pt, en) { return window.__WR_LANG === "en" ? en : pt; }
 
@@ -147,7 +147,7 @@
   }
   function togglePanel() { if (!panel) build(); panel.hidden = !panel.hidden; }
 
-  window.__whatrustPrivacy = {
+  window.__archivPrivacy = {
     toggle: function () { cfg.on = !cfg.on; apply(); syncs.forEach(function (f) { f(); }); },
     panel: togglePanel,
     // Native notifications (bridge.js) go through here first. While the blur is

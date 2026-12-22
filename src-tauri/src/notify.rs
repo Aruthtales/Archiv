@@ -523,14 +523,14 @@ pub fn show_with_icon(app: &AppHandle, title: &str, body: &str, icon: Option<&Pa
 /// installed, or GNOME treats the sender as an unknown app and lists the
 /// notification without ever showing a banner (issue #119).
 /// - Flatpak: the Flatpak id.
-/// - AppImage: `whatrust`, the entry `install.sh` writes.
-/// - Otherwise (.deb/.rpm): `whatRust`, named after Tauri's productName.
+/// - AppImage: `archiv`, the entry `install.sh` writes.
+/// - Otherwise (.deb/.rpm): `Archiv`, named after Tauri's productName.
 #[cfg(any(target_os = "linux", test))]
 fn desktop_entry(flatpak_id: Option<&str>, appimage: bool) -> String {
     match (flatpak_id, appimage) {
         (Some(id), _) => id.to_string(),
-        (None, true) => "whatrust".to_string(),
-        (None, false) => "whatRust".to_string(),
+        (None, true) => "archiv".to_string(),
+        (None, false) => "Archiv".to_string(),
     }
 }
 
@@ -541,7 +541,7 @@ fn desktop_entry(flatpak_id: Option<&str>, appimage: bool) -> String {
 fn os_notify(_app: &AppHandle, title: &str, body: &str, icon: Option<&Path>) -> bool {
     use notify_rust::{Hint, Notification, Urgency};
     let mut n = Notification::new();
-    n.appname("whatRust")
+    n.appname("Archiv")
         .summary(title)
         .body(body)
         .hint(Hint::DesktopEntry(desktop_entry(
@@ -747,7 +747,7 @@ fn windows_toast(
         },
     };
     let settings = crate::settings::load(app);
-    // A sound file of the user's own is played by whatRust, over a silent toast.
+    // A sound file of the user's own is played by Archiv, over a silent toast.
     let custom_sound = crate::sound::custom(&settings);
     let silent = !settings.notification_sound || custom_sound.is_some();
     let app = app.clone();
@@ -936,11 +936,11 @@ mod tests {
     #[test]
     fn desktop_entry_names_the_installed_desktop_file() {
         assert_eq!(
-            desktop_entry(Some("io.github.karem505.whatRust"), false),
-            "io.github.karem505.whatRust"
+            desktop_entry(Some("io.github.aruthtales.Archiv"), false),
+            "io.github.aruthtales.Archiv"
         );
-        assert_eq!(desktop_entry(None, true), "whatrust");
-        assert_eq!(desktop_entry(None, false), "whatRust");
+        assert_eq!(desktop_entry(None, true), "archiv");
+        assert_eq!(desktop_entry(None, false), "Archiv");
     }
     #[test]
     fn notification_xml_cannot_be_broken_by_message_content() {

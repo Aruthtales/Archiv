@@ -22,7 +22,7 @@ function node(tag) {
 
 function harness({ stored = null, documentElement = true } = {}) {
   const listeners = {}, docListeners = {};
-  const store = new Map(stored ? [['whatrust.privacy', JSON.stringify(stored)]] : []);
+  const store = new Map(stored ? [['archiv.privacy', JSON.stringify(stored)]] : []);
   const html = node('html');
   const document = {
     documentElement: documentElement ? html : null,
@@ -41,14 +41,14 @@ function harness({ stored = null, documentElement = true } = {}) {
 
 test('mask leaves notifications alone while the blur is off', () => {
   const { window } = harness();
-  const r = window.__whatrustPrivacy.mask('Alice', { body: 'hi', icon: 'x' });
+  const r = window.__archivPrivacy.mask('Alice', { body: 'hi', icon: 'x' });
   assert.equal(JSON.stringify(r), JSON.stringify({ title: 'Alice', options: { body: 'hi', icon: 'x' } }));
 });
 
 test('mask hides sender, text and photo while the blur is on', () => {
   const { window } = harness();
-  window.__whatrustPrivacy.toggle();
-  const r = window.__whatrustPrivacy.mask('Alice', { body: 'hi', icon: 'x', tag: 't' });
+  window.__archivPrivacy.toggle();
+  const r = window.__archivPrivacy.mask('Alice', { body: 'hi', icon: 'x', tag: 't' });
   assert.equal(r.title, 'WhatsApp');
   assert.equal(r.options.body, 'New message');
   assert.equal(r.options.icon, undefined);

@@ -3,8 +3,8 @@
 //! console — `eprintln!` goes nowhere there). Added for issue #3 (Windows
 //! toast notifications not appearing).
 //!
-//! - Windows: `%LOCALAPPDATA%\whatRust\logs\whatrust.log`
-//! - Linux:   `$XDG_DATA_HOME/whatRust/logs/whatrust.log` (or `~/.local/share/...`)
+//! - Windows: `%LOCALAPPDATA%\Archiv\logs\archiv.log`
+//! - Linux:   `$XDG_DATA_HOME/Archiv/logs/archiv.log` (or `~/.local/share/...`)
 //!
 //! Truncated once per launch via [`init`], appended thereafter, so it stays
 //! bounded to a single session. Best-effort: never panics. It records control
@@ -26,8 +26,8 @@ fn log_path() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
     } // Unit fixtures must never pollute the installed app's log.
-    if cfg!(debug_assertions) && std::env::var("WHATRUST_SMOKE").as_deref() == Ok("1") {
-        return std::env::var_os("WHATRUST_SMOKE_REPORT")
+    if cfg!(debug_assertions) && std::env::var("ARCHIV_SMOKE").as_deref() == Ok("1") {
+        return std::env::var_os("ARCHIV_SMOKE_REPORT")
             .map(PathBuf::from)
             .map(|p| p.with_extension("log"));
     }
@@ -38,9 +38,9 @@ fn log_path() -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
 
-    let dir = base?.join("whatRust").join("logs");
+    let dir = base?.join("Archiv").join("logs");
     std::fs::create_dir_all(&dir).ok()?;
-    Some(dir.join("whatrust.log"))
+    Some(dir.join("archiv.log"))
 }
 
 /// Start a fresh log for this launch (truncate). Best-effort.

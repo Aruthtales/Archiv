@@ -1,4 +1,4 @@
-; Based on Tauri CLI 2.12.3 (MIT/Apache-2.0); see README.md in this directory.
+; Based on Tauri CLI 2.12.3 (MIT/Apache-2.0); see docs/reference/windows-installer.md.
 Unicode true
 ManifestDPIAware true
 ; Add in `dpiAwareness` `PerMonitorV2` to manifest for Windows 10 1607+ (note this should not affect lower versions since they should be able to ignore this and pick up `dpiAware` `true` set by `ManifestDPIAware true`)

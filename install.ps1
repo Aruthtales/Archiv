@@ -1,18 +1,18 @@
-# whatRust one-line installer — Windows.
+# Archiv one-line installer — Windows.
 #
-#   irm https://raw.githubusercontent.com/karem505/whatRust/master/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Aruthtales/Archiv/main/install.ps1 | iex
 #
 # Downloads the latest published GitHub release installer (NSIS .exe, falling back
 # to the .msi) and runs it.
 $ErrorActionPreference = 'Stop'
-$repo = 'karem505/whatRust'
-$app  = 'whatRust'
+$repo = 'Aruthtales/Archiv'
+$app  = 'Archiv'
 
 Write-Host "Installing $app (latest)..." -ForegroundColor Green
 
 try {
   $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" `
-    -Headers @{ 'User-Agent' = 'whatrust-installer' }
+    -Headers @{ 'User-Agent' = 'archiv-installer' }
 } catch {
   throw "Couldn't reach the GitHub release. Is $repo public with a published release? ($_)"
 }
