@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Archiv
+Comment=WhatsApp and Telegram in one window
+Exec=archiv %u
+Icon=archiv
+Terminal=false
+MimeType=x-scheme-handler/whatsapp;
+Categories=Network;InstantMessaging;Chat;
+Keywords=WhatsApp;Telegram;chat;messaging;
+StartupNotify=true
+X-GNOME-UsesNotifications=true

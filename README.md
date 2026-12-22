@@ -57,6 +57,17 @@ set -gx CARGO_PROFILE_RELEASE_CODEGEN_UNITS 16
 See [docs/contributing.md](docs/contributing.md) for dependencies and the full
 check list.
 
+### Arch Linux
+
+```bash
+git clone https://github.com/Aruthtales/Archiv.git
+cd Archiv/packaging/arch
+makepkg -si
+```
+
+Builds from source and installs with pacman (`/usr/bin/archiv`, desktop entry,
+icons, polkit policy). Needs `base-devel` and network for Cargo crates.
+
 ## Security and privacy
 
 - Remote pages only get the narrow commands listed in their capability file
