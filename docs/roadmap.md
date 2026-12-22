@@ -91,6 +91,10 @@ and signature, and updates itself on Linux.
 - **Combined unread/recent view**: a native list of unread/recent items from
   both services built from notifications/badges (not DOM scraping). Clicking an
   item opens the service page.
+  Status (experimental branch `experiment/m5-unified`, not merged to `main`):
+  shell header button opens a separate local window with per-account unread
+  totals and the last 50 delivered notifications kept in memory only; clicking
+  an account or item opens it. No merged chat list and no DOM scraping.
 - **Merged chat list**: only if the notification-based view is stable; requires
   per-service DOM adapters and is expected to be fragile. Keep it optional and
   clearly labeled experimental.
