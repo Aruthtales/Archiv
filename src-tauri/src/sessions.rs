@@ -903,6 +903,42 @@ fn choose_remaining(app: &AppHandle, exclude: Option<&str>) {
     }
 }
 
+/// Unload one account page on demand (tab context menu "Sleep now"). The
+/// account keeps its profile; selecting the tab again rebuilds the view.
+pub fn sleep_account(app: &AppHandle, id: &str) -> tauri::Result<bool> {
+    if !enabled() {
+        return Ok(false);
+    }
+    let Some(label) = accounts::label_of(app, id) else {
+        return Ok(false);
+    };
+    let Some(view) = app.get_webview(&label) else {
+        return Ok(false);
+    };
+    if view.window().label() != "main" {
+        return Ok(false);
+    }
+    view.close()?;
+    crate::lock::guard(&state(app).view_visibility).remove(&label);
+    crate::lock::guard(&state(app).last_seen).remove(&label);
+    crate::lock::guard(&state(app).fallback).remove(&label);
+    crate::lock::guard(&state(app).controls_seq).remove(&label);
+    app.state::<crate::integration::Integration>()
+        .0
+        .lock()
+        .unwrap()
+        .remove(&label);
+    let was_active = crate::lock::guard(&state(app).main_active).as_deref() == Some(label.as_str());
+    if was_active {
+        choose_remaining(app, Some(&label));
+    } else {
+        layout(app, "main");
+    }
+    crate::integration::broadcast(app);
+    crate::dlog::log("sleep: account unloaded on request");
+    Ok(true)
+}
+
 pub fn remove_view(app: &AppHandle, id: &str) -> tauri::Result<()> {
     let Some(label) = accounts::label_of(app, id) else {
         return Ok(());

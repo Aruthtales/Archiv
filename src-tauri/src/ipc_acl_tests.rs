@@ -167,6 +167,34 @@ fn the_remote_capability_matches_every_wa_label_the_page_may_load_in() {
 }
 
 #[test]
+fn the_shell_page_keeps_its_local_commands() {
+    let app = app();
+    let local = "tauri://localhost/";
+    for cmd in [
+        "list_accounts",
+        "open_account",
+        "switch_tab",
+        "open_app_panel",
+        "close_app_panel",
+        "rename_account",
+        "remove_account",
+        "reload_account",
+        "sleep_account",
+    ] {
+        assert!(
+            allowed(&app, "shell-main", local, cmd),
+            "shell must be allowed {cmd}"
+        );
+    }
+    for cmd in ["notify", "get_settings", "unlock_password"] {
+        assert!(
+            !allowed(&app, "shell-main", local, cmd),
+            "shell must not reach {cmd}"
+        );
+    }
+}
+
+#[test]
 fn the_whatsapp_page_cannot_reach_settings_or_lock_commands() {
     let app = app();
     for cmd in SETTINGS_COMMANDS

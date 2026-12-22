@@ -139,6 +139,15 @@
     return m ? "(" + m[1] + ") Telegram" : "Telegram";
   }
   window.__archivNormalizedTitle = normalizedTitle;
+  // The shell tab shows a loading spinner until the page has rendered its
+  // chat list; report once so Rust can mark this account loaded.
+  var reportedLoaded = false;
+  function reportLoaded() {
+    if (reportedLoaded) return;
+    if (!document.querySelector(".ChatList") && !document.querySelector("#columns")) return;
+    reportedLoaded = true;
+    invoke("report_integration", { mounted: false, detector: false, loaded: true, theme: null });
+  }
   var lastTitle = "";
   var pageStart = Date.now();
   var SETTLE_MS = 30000;
@@ -173,8 +182,9 @@
       if (document.head) {
         new MutationObserver(report).observe(document.head, opts);
       }
-      setInterval(report, 1000);
+      setInterval(function () { report(); reportLoaded(); }, 1000);
       report();
+      reportLoaded();
     } catch (e) {}
   }
   if (document.readyState === "loading") {

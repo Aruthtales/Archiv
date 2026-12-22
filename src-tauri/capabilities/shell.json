@@ -8,6 +8,10 @@
     "allow-list-accounts",
     "allow-open-account",
     "allow-switch-tab",
+    "allow-rename-account",
+    "allow-remove-account",
+    "allow-reload-account",
+    "allow-sleep-account",
     "allow-open-app-panel",
     "allow-close-app-panel"
   ]

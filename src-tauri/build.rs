@@ -50,6 +50,8 @@ fn main() {
             "add_account",
             "remove_account",
             "rename_account",
+            "reload_account",
+            "sleep_account",
             "set_account_notifications",
             "open_account",
             "set_default_account",

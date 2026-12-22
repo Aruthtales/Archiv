@@ -12,6 +12,7 @@
     "allow-set-unread",
     "allow-dlog",
     "allow-switch-tab",
+    "allow-report-integration",
     "notification:allow-is-permission-granted"
   ],
   "webviews": [

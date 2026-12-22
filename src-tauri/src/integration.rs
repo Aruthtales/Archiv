@@ -140,13 +140,12 @@ pub fn report_integration(
 ) -> Result<(), String> {
     let loaded = loaded.unwrap_or(false);
     remote(&window)?;
-    app.state::<Integration>()
-        .0
-        .lock()
-        .unwrap()
-        .entry(window.label().into())
-        .or_default()
-        .clone_from(&Adapter {
+    let loaded_changed = {
+        let state = app.state::<Integration>();
+        let mut map = state.0.lock().unwrap();
+        let entry = map.entry(window.label().into()).or_default();
+        let changed = entry.loaded != loaded;
+        entry.clone_from(&Adapter {
             mounted,
             detector,
             loaded,
@@ -154,12 +153,17 @@ pub fn report_integration(
             last_signal: None,
             signals: 0,
         });
+        changed
+    };
     // Fallback chrome only when the chat list loaded but our controls could not
     // attach; while WhatsApp is still loading the window keeps a single title bar.
     crate::sessions::integration_changed(&app, window.label(), mounted || !loaded);
     crate::dlog::log(&format!(
         "integration: layout completed controls_mounted={mounted} detector={detector}"
     ));
+    if loaded_changed {
+        broadcast(&app);
+    }
     if loaded && !FIRST_CHAT_LIST.swap(true, std::sync::atomic::Ordering::SeqCst) {
         if let Some(t) = STARTED.get() {
             crate::dlog::log(&format!(

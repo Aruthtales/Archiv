@@ -706,6 +706,8 @@ pub struct AccountView {
     pub photo: Option<String>,
     /// Whether this account may raise OS notifications and play alert tones.
     pub notifications: bool,
+    /// The page has rendered its chat list (false while lazy-loading).
+    pub loaded: bool,
 }
 
 fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
@@ -729,6 +731,13 @@ fn account_views(app: &tauri::AppHandle) -> Vec<AccountView> {
             is_default: accounts::startup_account(&f).is_some_and(|startup| startup.id == a.id),
             photo: crate::accountphoto::data_url(app, &a.id),
             notifications: a.notifications,
+            loaded: app
+                .state::<crate::integration::Integration>()
+                .0
+                .lock()
+                .unwrap()
+                .get(&accounts::window_label(a))
+                .is_some_and(|adapter| adapter.loaded),
         })
         .collect();
     views.sort_by_key(|v| v.order);
@@ -866,6 +875,39 @@ pub async fn switch_tab(
     Ok(())
 }
 
+/// Reload an account page from the shell tab context menu. Local shell only.
+#[tauri::command]
+pub fn reload_account(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<(), String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    let label =
+        accounts::label_of(&app, &id).ok_or_else(|| tr("Conta não encontrada").into_owned())?;
+    if let Some(view) = app.get_webview(&label) {
+        let _ = view.eval("window.location.reload()");
+    }
+    Ok(())
+}
+
+/// Unload an account page now (shell tab context menu). Local shell only.
+#[tauri::command]
+pub async fn sleep_account(
+    window: tauri::Webview,
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<bool, String> {
+    if is_remote(&window) {
+        return Err("forbidden".into());
+    }
+    lock::require_unlocked(&app)?;
+    crate::sessions::sleep_account(&app, &id).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn list_accounts(
     window: tauri::Webview,
@@ -953,6 +995,7 @@ pub async fn add_account(
         detached: false,
         photo: None,
         notifications: true,
+        loaded: false,
     })
 }
 

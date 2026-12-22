@@ -237,6 +237,8 @@ pub fn run() {
             commands::switcher_accounts,
             commands::switch_account,
             commands::switch_tab,
+            commands::reload_account,
+            commands::sleep_account,
             commands::zoom_step,
             clipboard::paste_clipboard,
             commands::get_settings,
