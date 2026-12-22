@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Archiv
+Comment=Lightweight unofficial WhatsApp Web client
+Icon=io.github.aruthtales.Archiv
+Exec=archiv %u
+Terminal=false
+MimeType=x-scheme-handler/whatsapp;
+Categories=Network;InstantMessaging;
+Keywords=WhatsApp;WhatsApp Web;chat;messaging;multi-account;
+StartupWMClass=archiv
+X-GNOME-UsesNotifications=true
+X-Flatpak=io.github.aruthtales.Archiv
