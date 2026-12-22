@@ -35,6 +35,15 @@ const ICON_UNREAD: &[u8] = include_bytes!("../icons/tray-macos-template-unread.p
 const ICON_NORMAL: &[u8] = include_bytes!("../icons/tray.png");
 #[cfg(not(target_os = "macos"))]
 const ICON_UNREAD: &[u8] = include_bytes!("../icons/tray-unread.png");
+#[cfg(target_os = "macos")]
+const ICON_TELEGRAM_NORMAL: &[u8] = include_bytes!("../icons/tray-macos-template-telegram.png");
+#[cfg(target_os = "macos")]
+const ICON_TELEGRAM_UNREAD: &[u8] =
+    include_bytes!("../icons/tray-macos-template-telegram-unread.png");
+#[cfg(not(target_os = "macos"))]
+const ICON_TELEGRAM_NORMAL: &[u8] = include_bytes!("../icons/tray-telegram.png");
+#[cfg(not(target_os = "macos"))]
+const ICON_TELEGRAM_UNREAD: &[u8] = include_bytes!("../icons/tray-telegram-unread.png");
 /// `NSImage.isTemplate` is macOS-only; the flag is ignored elsewhere.
 const ICON_IS_TEMPLATE: bool = cfg!(target_os = "macos");
 /// One tray icon per service so WhatsApp and Telegram unread counts stay apart.
@@ -42,6 +51,13 @@ const SERVICES: [Service; 2] = [Service::WhatsApp, Service::Telegram];
 /// Whether the menu-bar icons are enabled (macOS setting, issue #44).
 static MENUBAR_VISIBLE: AtomicBool = AtomicBool::new(true);
 
+/// Normal and unread icon bytes for a service.
+fn service_icons(service: Service) -> (&'static [u8], &'static [u8]) {
+    match service {
+        Service::WhatsApp => (ICON_NORMAL, ICON_UNREAD),
+        Service::Telegram => (ICON_TELEGRAM_NORMAL, ICON_TELEGRAM_UNREAD),
+    }
+}
 /// Tray icon id for a service.
 fn tray_id(service: Service) -> &'static str {
     match service {
@@ -187,8 +203,9 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     for service in SERVICES {
         // Placeholder menu; rebuild_menu fills in the per-account items at startup.
         let menu = MenuBuilder::new(app).build()?;
+        let (normal, _) = service_icons(service);
         TrayIconBuilder::with_id(tray_id(service))
-            .icon(Image::from_bytes(ICON_NORMAL)?)
+            .icon(Image::from_bytes(normal)?)
             .icon_as_template(ICON_IS_TEMPLATE)
             .tooltip(service.display_name())
             .menu(&menu)
@@ -316,11 +333,12 @@ pub fn update_badge(app: &AppHandle, count: u32) {
         };
         let unread = crate::unread::visible(sum_for_service(&f.accounts, &counts, service));
         let name = service.display_name();
+        let (normal, unread_icon) = service_icons(service);
         match badge_state(unread) {
             BadgeState::Clear => {
                 let _ = tray.set_title(None::<String>);
                 let _ = tray.set_tooltip(Some(name));
-                if let Ok(icon) = Image::from_bytes(ICON_NORMAL) {
+                if let Ok(icon) = Image::from_bytes(normal) {
                     // Set image + template flag atomically: on macOS a set_icon followed
                     // by set_icon_as_template renders the icon twice and visibly flickers.
                     let _ = tray.set_icon_with_as_template(Some(icon), ICON_IS_TEMPLATE);
@@ -329,7 +347,7 @@ pub fn update_badge(app: &AppHandle, count: u32) {
             BadgeState::Count(c) => {
                 let _ = tray.set_title(Some(c.to_string()));
                 let _ = tray.set_tooltip(Some(trf("{0} conversas não lidas — {1}", &[&c, &name])));
-                if let Ok(icon) = Image::from_bytes(ICON_UNREAD) {
+                if let Ok(icon) = Image::from_bytes(unread_icon) {
                     let _ = tray.set_icon_with_as_template(Some(icon), ICON_IS_TEMPLATE);
                 }
             }
