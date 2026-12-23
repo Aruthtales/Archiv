@@ -91,6 +91,9 @@ jobs:
       # Linux sound: one audio stream (idle <audio> release, shared AudioContext).
       - name: media.js sound tests
         run: node --test src-tauri/resources/media-audio.test.mjs
+      # Linux media controls: chat audio must not register an MPRIS player.
+      - name: media player suppression tests
+        run: node --test src-tauri/resources/no-media-player.test.mjs
 
       - name: release-notes renderer tests (HTML in a release body stays text)
         run: node settings-ui/notes.test.mjs

@@ -73,6 +73,12 @@ const MEDIA_JS: &str = if cfg!(target_os = "linux") {
 } else {
     ""
 };
+/// Linux only: keeps WebKitGTK from registering an MPRIS media player for chat audio.
+const NO_MEDIA_PLAYER_JS: &str = if cfg!(target_os = "linux") {
+    include_str!("../resources/no-media-player.js")
+} else {
+    ""
+};
 
 /// Platform routing keeps the existing non-Windows account-window flow.
 pub fn open_account_window(app: &AppHandle, account: &Account, hidden: bool) -> tauri::Result<()> {
@@ -144,6 +150,8 @@ macro_rules! account_webview {
             } else {
                 TELEGRAM_BRIDGE_JS
             })
+            // Linux only: keep chat audio out of desktop MPRIS media controls.
+            .initialization_script(NO_MEDIA_PLAYER_JS)
             // Opt-in: block only automatic page chimes, not native OS notifications.
             .initialization_script(if service == crate::accounts::Service::WhatsApp
                 && crate::settings::load($app).suppress_web_notification_sounds
