@@ -1693,6 +1693,7 @@ pub fn ensure_isolation_supported() -> Result<(), String> {
 /// system webview no matter what we spoof; WhatsApp's "your browser doesn't
 /// support calling" is, on Linux, literally true. Calls can work on Windows
 /// (WebView2 is Chromium and ships WebRTC).
+#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 fn enable_webview_media(win: &tauri::Webview, service: accounts::Service) {
     #[cfg(target_os = "linux")]
     {
@@ -1818,6 +1819,7 @@ pub fn native_report(app: &AppHandle, id: &str, action: &str) {
 /// WebView2's own popup.
 /// Whether a permission request comes from WhatsApp's own origin.
 /// Whether a permission request comes from the given service's exact origin.
+#[cfg(any(target_os = "linux", target_os = "windows", test))]
 fn is_service_origin(uri: &str, service: accounts::Service) -> bool {
     let base = format!("https://{}", service.origin_host());
     uri == base || uri.starts_with(&format!("{base}/"))
