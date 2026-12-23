@@ -556,11 +556,13 @@ fn os_notify(
     icon: Option<&Path>,
     account: Option<&str>,
 ) -> bool {
-    use notify_rust::{Hint, Notification, Urgency};
+    use notify_rust::{Hint, Notification, Timeout, Urgency};
     let mut n = Notification::new();
     n.appname("Archiv")
         .summary(title)
         .body(body)
+        // Auto-dismiss after 30s unless the daemon's hover/action keeps it open.
+        .timeout(Timeout::Milliseconds(30_000))
         .hint(Hint::DesktopEntry(desktop_entry(
             crate::settings::flatpak_id().as_deref(),
             std::env::var_os("APPIMAGE").is_some(),
