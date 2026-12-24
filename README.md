@@ -110,4 +110,4 @@ using unofficial clients may carry account risk. Use at your own risk.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Original work copyright (c) 2026 Karem (whatRust).
+MIT — see [LICENSE](LICENSE). Original work copyright (c) 2026 Karem (whatRust) Updated by (c) aruthtales.
