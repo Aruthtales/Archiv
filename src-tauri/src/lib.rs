@@ -38,6 +38,7 @@ mod sound;
 mod theme;
 mod tray;
 mod ui_health;
+mod unified;
 mod unread;
 mod update_service;
 mod updater;
@@ -211,6 +212,7 @@ pub fn run() {
         .manage(accounts::UnreadMap::default())
         .manage(downloads::Downloads::default())
         .manage(notify::Recent::default())
+        .manage(unified::UnifiedRecent::default())
         .manage(native_icon::Broker::default())
         .manage(integration::Integration::default())
         .manage(accounts::ActiveAccount::new("wa-default".into()))
@@ -239,6 +241,9 @@ pub fn run() {
             commands::switch_tab,
             commands::reload_account,
             commands::sleep_account,
+            commands::open_unified,
+            commands::list_unified,
+            commands::clear_unified,
             commands::zoom_step,
             clipboard::paste_clipboard,
             commands::get_settings,

@@ -360,6 +360,9 @@ pub fn from_event(
     r.record(label, &id, source, "pending", None);
     let title: String = title.chars().take(256).collect();
     let body: String = body.chars().take(4096).collect();
+    if matches!(source, Source::Page | Source::WebView2) {
+        crate::unified::record(app, label, &title, &body);
+    }
     let title = attributed_title(app, label, &title);
     let icon = icon.and_then(|b64| crate::notif_icon::store(app, b64));
     #[cfg(windows)]

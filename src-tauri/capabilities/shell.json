@@ -12,6 +12,7 @@
     "allow-remove-account",
     "allow-reload-account",
     "allow-sleep-account",
+    "allow-open-unified",
     "allow-open-app-panel",
     "allow-close-app-panel"
   ]

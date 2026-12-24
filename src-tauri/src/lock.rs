@@ -93,6 +93,7 @@ pub fn should_hide(label: &str) -> bool {
     label != "lock"
         && (crate::accounts::is_account_label(label)
             || label == "settings"
+            || label == "unified"
             || label == "main"
             || label.starts_with("detached-"))
 }
@@ -307,6 +308,7 @@ mod tests {
         assert!(should_hide("wa-default"));
         assert!(should_hide("wa-acct-3"));
         assert!(should_hide("settings"));
+        assert!(should_hide("unified"));
     }
 
     #[test]

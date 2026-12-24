@@ -2231,6 +2231,37 @@ fn open_settings_window_inner(app: &AppHandle) {
     }
 }
 
+/// Create-or-show the experimental unified unread/recent window.
+pub fn open_unified_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("unified") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        static CREATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = CREATE.lock().unwrap_or_else(|e| e.into_inner());
+        match WebviewWindowBuilder::new(&app, "unified", WebviewUrl::App("unified.html".into()))
+            .initialization_script(crate::i18n::init_script())
+            .title(crate::i18n::tr("Visão unificada"))
+            .inner_size(420.0, 620.0)
+            .min_inner_size(340.0, 420.0)
+            .decorations(crate::decorations::show(&app))
+            .resizable(true)
+            .visible(false)
+            .build()
+        {
+            Ok(w) if crate::lock::is_unlocked(&app) => {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+            Ok(_) => {}
+            Err(e) => crate::dlog::log(&format!("unified window creation failed: {e}")),
+        }
+    });
+}
+
 #[cfg(not(windows))]
 fn open_settings_legacy(app: &AppHandle) {
     if !crate::lock::is_unlocked(app) {
