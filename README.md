@@ -27,8 +27,9 @@ bundled browser engine, no protocol reimplementation, no telemetry.
 | Calls on Linux | Not supported (WebKitGTK limitation) |
 
 Archiv does not merge WhatsApp and Telegram chats into one inbox. Each service
-has its own page and its own isolated sessions. A combined unread/recent view is
-an optional later experiment.
+has its own page and its own isolated sessions. The header button opens a
+combined unread/recent view fed by notifications and badges (in-memory, last 50
+items), without scraping chat DOM.
 
 ### Highlights
 
