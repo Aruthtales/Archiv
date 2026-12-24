@@ -31,6 +31,12 @@ has its own page and its own isolated sessions. The header button opens a
 combined unread/recent view fed by notifications and badges (in-memory, last 50
 items), without scraping chat DOM.
 
+### Known issues
+- On Linux with WebKitGTK 2.54.5 and libgcrypt 1.12.2, WhatsApp Web can crash
+  the web process while verifying an Ed25519 payload larger than 65535 bytes.
+  This is a system library bug, not an Archiv code path; downgrading
+  `webkit2gtk4.1`/`libgcrypt` or waiting for an update works around it.
+
 ### Highlights
 
 - Switch between WhatsApp and Telegram from the Chrome-like tab bar, tray, or
