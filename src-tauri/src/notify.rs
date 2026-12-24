@@ -63,6 +63,9 @@ pub fn event_id() -> String {
 }
 const DEDUP: Duration = Duration::from_secs(60);
 pub const FALLBACK_WAIT: Duration = Duration::from_secs(3);
+/// One identity per account so unread-count bursts inside DEDUP collapse
+/// into a single fallback notification.
+const FALLBACK_IDENTITY: &str = "unread-fallback";
 impl Recent {
     pub fn epoch(&self) -> u64 {
         self.generation.load(Ordering::SeqCst)
@@ -441,7 +444,17 @@ pub fn unread_increased(app: &AppHandle, label: &str, n: u32) {
         });
         if unread {
             let (t, b) = fallback_text(n);
-            from_account(&app, &label, &t, &b, None, Source::UnreadFallback);
+            from_event(
+                &app,
+                &label,
+                &t,
+                &b,
+                None,
+                Source::UnreadFallback,
+                FALLBACK_IDENTITY,
+                false,
+                None,
+            );
         }
     });
 }
@@ -1162,6 +1175,14 @@ mod tests {
         assert_eq!(r.records().len(), 100);
         let value = serde_json::to_value(r.records()).unwrap();
         assert!(value[0].get("body").is_none());
+    }
+    #[test]
+    fn unread_fallback_burst_collapses_to_one_notification_per_account() {
+        let r = Recent::default();
+        let t = Instant::now();
+        assert!(r.reserve("wa-a", FALLBACK_IDENTITY, t));
+        assert!(!r.reserve("wa-a", FALLBACK_IDENTITY, t));
+        assert!(r.reserve("wa-b", FALLBACK_IDENTITY, t));
     }
     #[test]
     fn old_unread_fallback_requires_settled_background_increase() {
