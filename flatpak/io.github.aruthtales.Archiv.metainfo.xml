@@ -62,6 +62,12 @@
   </screenshots>
 
   <releases>
+    <release type="stable" version="0.8.0" date="2026-12-24">
+      <url type="details">https://github.com/Aruthtales/Archiv/releases/tag/v0.8.0</url>
+      <description>
+        <p>First Archiv release: WhatsApp Web and Telegram Web in separate service pages with isolated profiles, Chrome-like account tabs, lazy loading, privacy blur, Indonesian interface, single tray icon with combined unread counts, 30-second Linux notification auto-dismiss, notification click focus, no MPRIS media-player entries for chat audio, and an in-memory unified unread/recent view.</p>
+      </description>
+    </release>
     <release type="stable" version="0.7.1" date="2026-11-26">
       <url type="details">https://github.com/Aruthtales/Archiv/releases/tag/v0.7.1</url>
       <description>
