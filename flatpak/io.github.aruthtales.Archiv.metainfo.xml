@@ -62,6 +62,12 @@
   </screenshots>
 
   <releases>
+    <release type="stable" version="0.8.1" date="2026-12-24">
+      <url type="details">https://github.com/Aruthtales/Archiv/releases/tag/v0.8.1</url>
+      <description>
+        <p>Linux web-process crash recovery with a manual reload page after repeated crashes, Ed25519-signed update checksums, per-account display zoom, updated Android and iOS launcher icons, and an updated Arch Linux PKGBUILD.</p>
+      </description>
+    </release>
     <release type="stable" version="0.8.0" date="2026-12-24">
       <url type="details">https://github.com/Aruthtales/Archiv/releases/tag/v0.8.0</url>
       <description>

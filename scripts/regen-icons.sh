@@ -17,5 +17,7 @@ magick src-tauri/icons/tray.png -fill '#EA4335' -stroke white -strokewidth 3 \
 # macOS menu bar wants a monochrome template image instead of the colour mark.
 # Derived from the 512px render of the same PNG; needs only node (no ImageMagick).
 node scripts/make-tray-template.mjs
+# Android/iOS launcher icons (needs Python Pillow).
+python3 scripts/make-mobile-icons.py
 
 echo "Icons regenerated from $PNG"

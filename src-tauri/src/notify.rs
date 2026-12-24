@@ -1011,6 +1011,7 @@ mod tests {
             service,
             store_uuid: None,
             notifications: true,
+            zoom: None,
         };
         let one = AccountsFile {
             accounts: vec![

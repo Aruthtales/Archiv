@@ -772,10 +772,11 @@ pub fn switcher_accounts(
         .collect())
 }
 
-/// Zoom shortcuts from the WhatsApp page (Ctrl/Cmd +/-/0, Ctrl+wheel): step the
-/// shared display zoom, persist it and apply it to every account webview. The
-/// page only names the action; the new level is computed from the saved value,
-/// so a burst of requests cannot drift or leave the range.
+/// Zoom shortcuts from the account page (Ctrl/Cmd +/-/0, Ctrl+wheel): step the
+/// calling account's display zoom, persist the override on that account and
+/// apply it to its webview. Callers that are not an account page keep the old
+/// global behaviour. The page only names the action; the new level is computed
+/// from the saved value, so a burst of requests cannot drift or leave the range.
 #[tauri::command]
 pub fn zoom_step(
     window: tauri::Webview,
@@ -787,13 +788,39 @@ pub fn zoom_step(
     let action = crate::settings::ZoomAction::parse(&action).ok_or("bad action")?;
     static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _g = lock::guard(&SERIAL);
+    let _mutations = accounts::lock_mutations();
     let mut s = crate::settings::load(&app);
-    let zoom = crate::settings::step_zoom(s.zoom, action);
-    if zoom != s.zoom {
-        s.zoom = zoom;
-        crate::settings::save(&app, &s).map_err(|e| e.to_string())?;
+    let mut f = accounts::load(&app);
+    let label = window.label().to_string();
+    let acct_id = accounts::id_from_label(&label)
+        .filter(|id| f.accounts.iter().any(|a| a.id == *id))
+        .map(str::to_string);
+    let Some(acct_id) = acct_id else {
+        let zoom = crate::settings::step_zoom(s.zoom, action);
+        if zoom != s.zoom {
+            s.zoom = zoom;
+            crate::settings::save(&app, &s).map_err(|e| e.to_string())?;
+        }
+        crate::window::apply_zoom_all(&app, zoom);
+        return Ok(zoom);
+    };
+    let current = f
+        .accounts
+        .iter()
+        .find(|a| a.id == acct_id)
+        .map(|a| accounts::effective_zoom(a, s.zoom))
+        .unwrap_or(s.zoom);
+    let zoom = crate::settings::step_zoom(current, action);
+    let changed = f
+        .accounts
+        .iter()
+        .find(|a| a.id == acct_id)
+        .is_some_and(|a| a.zoom != Some(zoom));
+    if changed {
+        accounts::set_zoom(&mut f, &acct_id, zoom)?;
+        accounts::save(&app, &f).map_err(|e| e.to_string())?;
     }
-    crate::window::apply_zoom_all(&app, zoom);
+    let _ = window.set_zoom(zoom);
     Ok(zoom)
 }
 

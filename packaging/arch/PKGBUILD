@@ -1,27 +1,31 @@
 # Maintainer: Aruthtales <https://github.com/Aruthtales>
 pkgname=archiv
-pkgver=0.7.1
+pkgver=0.8.1
 pkgrel=1
 pkgdesc="WhatsApp and Telegram desktop client (personal fork of whatRust)"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Aruthtales/Archiv"
 license=('MIT')
-depends=('gtk3' 'webkit2gtk-4.1' 'libsoup3' 'openssl' 'libxdo' 'librsvg' 'libappindicator-gtk3' 'hicolor-icon-theme')
+depends=('gtk3' 'webkit2gtk-4.1' 'libsoup3' 'openssl' 'xdotool' 'librsvg' 'libappindicator' 'hicolor-icon-theme')
 makedepends=('rust' 'cargo' 'pkgconf')
-source=("archiv::git+https://github.com/Aruthtales/Archiv.git#branch=main")
+source=("archiv::git+https://github.com/Aruthtales/Archiv.git#tag=v$pkgver")
 sha256sums=('SKIP')
 
 build() {
   cd "$srcdir/$pkgname/src-tauri"
   export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}"
+  # makepkg exports -flto=auto in CFLAGS; ring's C objects built with GCC LTO
+  # fail to link against Arch's lld (undefined ring_core_* symbols).
+  export CFLAGS="${CFLAGS//-flto=auto/}"
+  export CXXFLAGS="${CXXFLAGS//-flto=auto/}"
+  export LDFLAGS="${LDFLAGS//-flto=auto/}"
   cargo build --release --locked
 }
 
 package() {
   cd "$srcdir/$pkgname"
   install -Dm755 src-tauri/target/release/archiv "$pkgdir/usr/bin/archiv"
-  install -Dm644 packaging/arch/archiv.desktop "$pkgdir/usr/share/applications/app.archiv.desktop.desktop"
-  install -Dm644 packaging/arch/archiv.desktop "$pkgdir/usr/share/applications/Archiv.desktop"
+  install -Dm644 packaging/arch/archiv.desktop "$pkgdir/usr/share/applications/app.archiv.desktop"
   install -Dm644 src-tauri/icons/32x32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/archiv.png"
   install -Dm644 src-tauri/icons/64x64.png "$pkgdir/usr/share/icons/hicolor/64x64/apps/archiv.png"
   install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/archiv.png"

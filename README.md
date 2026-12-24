@@ -107,7 +107,8 @@ needs network for Cargo crates.
 - App lock (Argon2id) hides the UI; it does not encrypt data on disk. Use
   full-disk encryption (LUKS/FileVault/BitLocker).
 - Updates come only from `Aruthtales/Archiv` releases and verify SHA-256
-  against the release checksums. Release signing is on the roadmap.
+  against the release checksums plus their Ed25519 signature (`SHA256SUMS.sig`)
+  against the public key embedded in the app.
 
 ## Disclaimer
 

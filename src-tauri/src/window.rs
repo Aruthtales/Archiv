@@ -494,7 +494,10 @@ pub(crate) fn build_account_window(
         }
     });
 
-    apply_zoom(&win, crate::settings::load(app).zoom);
+    apply_zoom(
+        &win,
+        accounts::effective_zoom(account, crate::settings::load(app).zoom),
+    );
     register_focus_listener(app, &win);
     register_drop_handler(&win);
     enable_webview_media(win.as_ref(), account.service);
@@ -537,7 +540,8 @@ pub(crate) fn build_account_view(
     )?;
     view.set_auto_resize(false)?;
     crate::sessions::prepare_view(&view);
-    let _ = view.set_zoom(crate::settings::sanitize_zoom(
+    let _ = view.set_zoom(accounts::effective_zoom(
+        account,
         crate::settings::load(app).zoom,
     ));
     #[cfg(windows)]
@@ -872,11 +876,12 @@ fn apply_zoom(win: &WebviewWindow, zoom: f64) {
 }
 
 /// Re-apply the display zoom to every open account window, so changing the
-/// setting takes effect immediately instead of at the next launch.
+/// setting takes effect immediately instead of at the next launch. Accounts
+/// with their own zoom override keep it; the setting is their fallback.
 pub fn apply_zoom_all(app: &AppHandle, zoom: f64) {
     for a in accounts::load(app).accounts {
         if let Some(w) = app.get_webview(&accounts::window_label(&a)) {
-            let _ = w.set_zoom(crate::settings::sanitize_zoom(zoom));
+            let _ = w.set_zoom(accounts::effective_zoom(&a, zoom));
         }
     }
 }
@@ -1707,6 +1712,7 @@ fn enable_webview_media(win: &tauri::Webview, service: accounts::Service) {
     {
         use webkit2gtk::glib::prelude::ObjectExt;
         use webkit2gtk::{PermissionRequestExt, WebViewExt};
+        let label = win.label().to_string();
         let _ = win.with_webview(move |webview| {
             let wv = webview.inner();
             if let Some(settings) = WebViewExt::settings(&wv) {
@@ -1741,6 +1747,7 @@ fn enable_webview_media(win: &tauri::Webview, service: accounts::Service) {
                 }
                 true
             });
+            install_crash_recovery(&wv, label, service);
             // WhatsApp: the initial navigation was issued before this callback
             // ran, i.e. with the quirked UA still active. Reload once so the
             // session is consistently Chrome from the very first request.
@@ -1765,6 +1772,63 @@ fn enable_webview_media(win: &tauri::Webview, service: accounts::Service) {
     }
 }
 
+/// Recent web-process crashes per account. Auto-reload is allowed for at most
+/// three crashes in a sliding 60-second window; a fourth opens the recovery
+/// page instead, so a crash loop (e.g. a system library abort on reload) cannot
+/// spin forever.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) struct CrashGuard {
+    crashes: Vec<std::time::Instant>,
+}
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+impl CrashGuard {
+    const WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
+    const MAX_RELOADS: usize = 3;
+    /// Record a crash at `now` and return whether the page should auto-reload.
+    fn allow(&mut self, now: std::time::Instant) -> bool {
+        self.crashes
+            .retain(|t| now.saturating_duration_since(*t) < Self::WINDOW);
+        if self.crashes.len() >= Self::MAX_RELOADS {
+            return false;
+        }
+        self.crashes.push(now);
+        true
+    }
+}
+/// Local recovery page shown when the account web process keeps crashing. Its
+/// link navigates back to the service origin (allowed by the navigation guard).
+#[cfg(target_os = "linux")]
+fn recovery_html(start_url: &str) -> String {
+    let message = crate::i18n::tr("A página parou de responder repetidamente.");
+    let reload = crate::i18n::tr("Recarregar");
+    format!(
+        "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Archiv</title><style>html,body{{height:100%;margin:0;background:#0f1633;color:#f3efe2;font:15px system-ui,sans-serif}}body{{display:grid;place-items:center;padding:24px;box-sizing:border-box}}main{{max-width:420px;text-align:center}}h1{{font-size:20px;margin:0 0 10px}}p{{line-height:1.5;margin:0 0 20px;color:#c9c6bb}}a{{display:inline-block;padding:10px 18px;border-radius:10px;background:#21c063;color:#0f1633;font-weight:600;text-decoration:none}}</style></head><body><main><h1>Archiv</h1><p>{message}</p><a href=\"{start_url}\">{reload}</a></main></body></html>"
+    )
+}
+/// Linux: reload the page when WebKitGTK's web process dies, with a crash-loop
+/// guard that falls back to the manual recovery page after repeated crashes.
+#[cfg(target_os = "linux")]
+fn install_crash_recovery(wv: &webkit2gtk::WebView, label: String, service: accounts::Service) {
+    use webkit2gtk::WebViewExt;
+    let guard = std::sync::Arc::new(std::sync::Mutex::new(CrashGuard {
+        crashes: Vec::new(),
+    }));
+    let start_url = service.start_url().to_string();
+    wv.connect_web_process_terminated(move |view, reason| {
+        crate::dlog::log(&format!(
+            "webview: web process terminated label={label} reason={reason:?}"
+        ));
+        let auto_reload = guard
+            .lock()
+            .map(|mut g| g.allow(std::time::Instant::now()))
+            .unwrap_or(false);
+        if auto_reload {
+            view.reload();
+        } else {
+            view.load_html(&recovery_html(&start_url), Some(&start_url));
+        }
+    });
+}
 #[cfg(windows)]
 struct NativeNotification {
     notification: webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Notification,
@@ -2718,5 +2782,19 @@ mod tests {
         assert!(!is_whatsapp_origin(
             "https://evil.test/https://web.whatsapp.com/"
         ));
+    }
+    #[test]
+    fn crash_guard_allows_three_reloads_then_requires_manual_recovery() {
+        let t0 = std::time::Instant::now();
+        let mut g = super::CrashGuard {
+            crashes: Vec::new(),
+        };
+        assert!(g.allow(t0));
+        assert!(g.allow(t0 + std::time::Duration::from_secs(10)));
+        assert!(g.allow(t0 + std::time::Duration::from_secs(20)));
+        assert!(!g.allow(t0 + std::time::Duration::from_secs(30)));
+        assert!(!g.allow(t0 + std::time::Duration::from_secs(50)));
+        // Once the oldest crash falls out of the 60-second window, reload is allowed again.
+        assert!(g.allow(t0 + std::time::Duration::from_secs(61)));
     }
 }

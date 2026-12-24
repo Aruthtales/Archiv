@@ -4969,7 +4969,7 @@ dependencies = [
 
 [[package]]
 name = "archiv"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "argon2",
  "block2",
@@ -4981,6 +4981,7 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-foundation",
  "objc2-local-authentication",
+ "ring",
  "semver",
  "serde",
  "serde_json",

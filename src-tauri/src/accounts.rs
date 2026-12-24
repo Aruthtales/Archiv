@@ -83,7 +83,7 @@ impl Service {
 /// `WKWebsiteDataStore` identifier). It is persisted so the identifier is stable
 /// across launches. The `default` account keeps `None` so it uses the default
 /// webview store (preserving the pre-multi-account login).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Account {
     pub id: String,
     pub name: String,
@@ -98,6 +98,9 @@ pub struct Account {
     /// On by default; files written before it existed read as on.
     #[serde(default = "default_true")]
     pub notifications: bool,
+    /// Per-account display zoom override; `None` inherits `Settings::zoom`.
+    #[serde(default)]
+    pub zoom: Option<f64>,
 }
 
 fn default_true() -> bool {
@@ -107,7 +110,7 @@ fn default_true() -> bool {
 /// The persisted accounts file. `next_seq` is a monotonic counter so a removed-then
 /// re-added account never reuses a stale id (and thus never collides with a stale
 /// profile directory).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AccountsFile {
     pub accounts: Vec<Account>,
@@ -127,6 +130,7 @@ impl Default for AccountsFile {
                     service: Service::WhatsApp,
                     store_uuid: None,
                     notifications: true,
+                    zoom: None,
                 },
                 Account {
                     id: "telegram".to_string(),
@@ -135,6 +139,7 @@ impl Default for AccountsFile {
                     service: Service::Telegram,
                     store_uuid: None,
                     notifications: true,
+                    zoom: None,
                 },
             ],
             next_seq: 1,
@@ -166,6 +171,7 @@ pub fn add(f: &mut AccountsFile, name: &str, service: Service) -> Account {
         service,
         store_uuid: Some(gen_store_uuid()),
         notifications: true,
+        zoom: None,
     };
     f.accounts.push(acct.clone());
     acct
@@ -221,6 +227,20 @@ pub fn set_notifications(f: &mut AccountsFile, id: &str, on: bool) -> Result<(),
     Ok(())
 }
 
+/// Effective display zoom for an account: its own override or the global
+/// default, clamped to the supported range.
+pub fn effective_zoom(account: &Account, global: f64) -> f64 {
+    crate::settings::sanitize_zoom(account.zoom.unwrap_or(global))
+}
+/// Store one account's zoom override, clamped. Errors if the id is unknown.
+pub fn set_zoom(f: &mut AccountsFile, id: &str, zoom: f64) -> Result<f64, String> {
+    let Some(acct) = f.accounts.iter_mut().find(|a| a.id == id) else {
+        return Err(trf("Conta não encontrada: {0}", &[&id]));
+    };
+    let zoom = crate::settings::sanitize_zoom(zoom);
+    acct.zoom = Some(zoom);
+    Ok(zoom)
+}
 /// Whether the account behind a window label may notify. Unknown accounts
 /// count as on, so a stale label never swallows a message.
 pub fn notifications_on(f: &AccountsFile, label: &str) -> bool {
@@ -451,6 +471,25 @@ mod tests {
         assert_eq!(back, f);
     }
 
+    #[test]
+    fn zoom_is_per_account_with_global_fallback_and_roundtrips() {
+        let mut f = AccountsFile::default();
+        let other = add(&mut f, "Work", Service::WhatsApp);
+        assert_eq!(effective_zoom(&f.accounts[0], 1.15), 1.15);
+        assert_eq!(set_zoom(&mut f, &other.id, 0.85).unwrap(), 0.85);
+        let stored = f.accounts.iter().find(|a| a.id == other.id).unwrap();
+        assert_eq!(effective_zoom(stored, 1.15), 0.85);
+        assert_eq!(effective_zoom(&f.accounts[0], 1.15), 1.15);
+        assert_eq!(set_zoom(&mut f, &other.id, 9.0).unwrap(), 2.0);
+        assert!(set_zoom(&mut f, "nope", 1.0).is_err());
+        let back: AccountsFile = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+        assert_eq!(back, f);
+        let old: AccountsFile = serde_json::from_str(
+            r#"{"accounts":[{"id":"default","name":"WhatsApp","order":0}],"next_seq":1}"#,
+        )
+        .unwrap();
+        assert_eq!(old.accounts[0].zoom, None);
+    }
     #[test]
     fn reorder_requires_an_exact_permutation_without_changing_profiles() {
         let mut f = AccountsFile::default();

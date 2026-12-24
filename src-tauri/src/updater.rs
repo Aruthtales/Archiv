@@ -16,8 +16,10 @@
 //! | source build etc. | reported only                                                    |
 //!
 //! Nothing is replaced or launched before the download matched the release's
-//! `SHA256SUMS`; a mismatch, a missing entry or a missing `SHA256SUMS` aborts and
-//! leaves the installed copy as it was. `ARCHIV_UPDATE_FEED` points the checker
+//! `SHA256SUMS`, whose Ed25519 signature (`SHA256SUMS.sig`) is checked against
+//! the public key embedded below; a mismatch, a missing entry, a bad signature
+//! or a missing `SHA256SUMS` aborts and leaves the installed copy as it was.
+//! `ARCHIV_UPDATE_FEED` points the checker
 //! at another release JSON (a URL or a local file whose asset URLs may be local
 //! paths); the tests and the local end-to-end run use it.
 
@@ -36,6 +38,13 @@ pub const FLATPAK_COMMAND: &str =
     "curl -fsSL https://raw.githubusercontent.com/Aruthtales/Archiv/main/install-flatpak.sh | sh";
 const ASSET_PREFIX: &str = "https://github.com/Aruthtales/Archiv/releases/download/";
 const NOTES_LIMIT: usize = 60_000;
+/// Raw Ed25519 public key for the release signing key (`SHA256SUMS.sig`).
+/// The matching private key lives only in the repository's `UPDATE_SIGNING_KEY`
+/// Actions secret; keep this constant and the release workflow in sync.
+const UPDATE_PUBKEY: [u8; 32] = [
+    0x04, 0x6f, 0x5c, 0x47, 0x9e, 0xa3, 0x08, 0xdc, 0xff, 0xb2, 0x40, 0xf1, 0x8b, 0x04, 0x2c, 0xec,
+    0xbb, 0xd3, 0x5a, 0x9b, 0xb3, 0x69, 0xfc, 0x39, 0x6b, 0x4f, 0xf3, 0x13, 0xa1, 0xd6, 0x89, 0xad,
+];
 
 // ---- errors ---------------------------------------------------------------------------------
 
@@ -498,6 +507,60 @@ fn fetch_text(net: &Net, url: &str) -> Res<String> {
         .map_err(net_err)?;
     resp.body_mut().read_to_string().map_err(net_err)
 }
+/// Fetch a small binary asset (the signature file), capped at `limit` bytes.
+fn fetch_bytes(net: &Net, url: &str, limit: u64) -> Res<Vec<u8>> {
+    let mut out = Vec::new();
+    if let Some(p) = local_path(url) {
+        let mut f =
+            std::fs::File::open(&p).map_err(|e| err(Kind::Io, format!("{}: {e}", p.display())))?;
+        std::io::Read::by_ref(&mut f)
+            .take(limit + 1)
+            .read_to_end(&mut out)
+            .map_err(|e| err(Kind::Io, format!("{}: {e}", p.display())))?;
+    } else {
+        let mut resp = net
+            .agent(Duration::from_secs(60))?
+            .get(url)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .call()
+            .map_err(net_err)?;
+        resp.body_mut()
+            .as_reader()
+            .take(limit + 1)
+            .read_to_end(&mut out)
+            .map_err(net_err)?;
+    }
+    if out.len() as u64 > limit {
+        return Err(err(
+            Kind::Checksum,
+            tr("A assinatura do SHA256SUMS é inválida; nada foi alterado."),
+        ));
+    }
+    Ok(out)
+}
+/// The public key used to verify `SHA256SUMS.sig`. Tests substitute a fixed
+/// test key so fixtures can be signed without the release private key.
+#[cfg(not(test))]
+fn update_pubkey() -> Vec<u8> {
+    UPDATE_PUBKEY.to_vec()
+}
+#[cfg(test)]
+const TEST_SEED: [u8; 32] = [7u8; 32];
+#[cfg(test)]
+fn update_pubkey() -> Vec<u8> {
+    use ring::signature::KeyPair;
+    let key = ring::signature::Ed25519KeyPair::from_seed_unchecked(&TEST_SEED).unwrap();
+    key.public_key().as_ref().to_vec()
+}
+/// Check an Ed25519 signature over the exact bytes of `SHA256SUMS`.
+fn verify_sums_signature(sums: &[u8], sig: &[u8]) -> bool {
+    let key = update_pubkey();
+    sig.len() == 64
+        && ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, key)
+            .verify(sums, sig)
+            .is_ok()
+}
 
 /// The newest published release.
 pub fn fetch_latest(net: &Net) -> Res<Release> {
@@ -582,8 +645,10 @@ fn download(
     Ok(hex(&hasher.finalize()))
 }
 
-/// The expected checksum of `name` from the release's `SHA256SUMS`. A release
-/// without that file, or without an entry for `name`, cannot be installed.
+/// The expected checksum of `name` from the release's `SHA256SUMS`. The file's
+/// Ed25519 signature (`SHA256SUMS.sig`) is verified first. A release without
+/// the file, without a valid signature, or without an entry for `name` cannot
+/// be installed.
 fn expected_checksum(net: &Net, release: &Release, name: &str) -> Res<String> {
     let sums = release.asset("SHA256SUMS").ok_or_else(|| {
         err(
@@ -591,7 +656,20 @@ fn expected_checksum(net: &Net, release: &Release, name: &str) -> Res<String> {
             tr("Esta versão não tem o arquivo SHA256SUMS; nada foi alterado."),
         )
     })?;
+    let sig = release.asset("SHA256SUMS.sig").ok_or_else(|| {
+        err(
+            Kind::Checksum,
+            tr("Esta versão não tem a assinatura SHA256SUMS.sig; nada foi alterado."),
+        )
+    })?;
     let text = fetch_text(net, &sums.url)?;
+    let sig_bytes = fetch_bytes(net, &sig.url, 64)?;
+    if !verify_sums_signature(text.as_bytes(), &sig_bytes) {
+        return Err(err(
+            Kind::Checksum,
+            tr("A assinatura do SHA256SUMS não confere; nada foi alterado."),
+        ));
+    }
     checksum_for(&text, name).ok_or_else(|| {
         err(
             Kind::Checksum,
@@ -1204,6 +1282,17 @@ pub fn relaunch(what: &Relaunch) -> bool {
 mod tests {
     use super::*;
 
+    fn test_signer() -> ring::signature::Ed25519KeyPair {
+        ring::signature::Ed25519KeyPair::from_seed_unchecked(&TEST_SEED).unwrap()
+    }
+    fn sign_sums(text: &str) -> Vec<u8> {
+        test_signer().sign(text.as_bytes()).as_ref().to_vec()
+    }
+    /// Write `SHA256SUMS` and its matching test signature side by side.
+    fn write_sums(sums: &Path, sig: &Path, text: &str) {
+        std::fs::write(sums, text).unwrap();
+        std::fs::write(sig, sign_sums(text)).unwrap();
+    }
     fn release_json(tag: &str, assets: &[(&str, &str)]) -> Value {
         json!({
             "tag_name": tag, "name": format!("Archiv {tag}"), "body": "**Fixes**\n- one",
@@ -1625,6 +1714,7 @@ mod tests {
         target: PathBuf,
         name: String,
         sums: PathBuf,
+        sig: PathBuf,
         release: Release,
     }
 
@@ -1637,11 +1727,13 @@ mod tests {
         std::fs::write(&new, new_bytes).unwrap();
         let name = "Archiv_9.0.0_amd64.AppImage".to_string();
         let sums = dir.join("SHA256SUMS");
+        let sig = dir.join("SHA256SUMS.sig");
         let release = parse_release(&release_json(
             "v9.0.0",
             &[
                 (&name, &new.display().to_string()),
                 ("SHA256SUMS", &sums.display().to_string()),
+                ("SHA256SUMS.sig", &sig.display().to_string()),
             ],
         ))
         .unwrap();
@@ -1650,6 +1742,7 @@ mod tests {
             target,
             name,
             sums,
+            sig,
             release,
         }
     }
@@ -1686,7 +1779,11 @@ mod tests {
         let m = Method::AppImage(f.target.clone());
 
         // wrong checksum: refused, nothing replaced, nothing left behind
-        std::fs::write(&f.sums, format!("{}  {}\n", sha(b"something else"), f.name)).unwrap();
+        write_sums(
+            &f.sums,
+            &f.sig,
+            &format!("{}  {}\n", sha(b"something else"), f.name),
+        );
         let e = install(
             &m,
             &f.release,
@@ -1701,7 +1798,11 @@ mod tests {
         assert!(leftovers(&f.dir).is_empty(), "{:?}", leftovers(&f.dir));
 
         // right checksum: replaced, executable, no temp files, restart target
-        std::fs::write(&f.sums, format!("{}  {}\n", sha(b"new build"), f.name)).unwrap();
+        write_sums(
+            &f.sums,
+            &f.sig,
+            &format!("{}  {}\n", sha(b"new build"), f.name),
+        );
         let mut seen = 0;
         let out = install(
             &m,
@@ -1732,7 +1833,11 @@ mod tests {
         let f = appimage_fixture("nosums", b"new build");
         let m = Method::AppImage(f.target.clone());
         // SHA256SUMS listed in the release but without our file
-        std::fs::write(&f.sums, format!("{}  other.file\n", sha(b"new build"))).unwrap();
+        write_sums(
+            &f.sums,
+            &f.sig,
+            &format!("{}  other.file\n", sha(b"new build")),
+        );
         let e = install(
             &m,
             &f.release,
@@ -1763,11 +1868,68 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_bad_or_missing_signature_aborts_the_update() {
+        let _g = env_lock();
+        std::env::set_var(FEED_ENV, "/x");
+        let f = appimage_fixture("badsig", b"new build");
+        let m = Method::AppImage(f.target.clone());
+        let good = format!("{}  {}\n", sha(b"new build"), f.name);
+        // valid sums with a tampered signature
+        write_sums(&f.sums, &f.sig, &good);
+        std::fs::write(&f.sig, vec![0u8; 64]).unwrap();
+        let e = install(
+            &m,
+            &f.release,
+            &Net::default(),
+            Arch::X64,
+            &ctx(&f.dir),
+            &mut no_progress(),
+        )
+        .unwrap_err();
+        assert_eq!(e.kind, Kind::Checksum, "{e}");
+        // sums altered after signing
+        write_sums(&f.sums, &f.sig, &good);
+        std::fs::write(&f.sums, format!("{}  {}\n", sha(b"other"), f.name)).unwrap();
+        let e = install(
+            &m,
+            &f.release,
+            &Net::default(),
+            Arch::X64,
+            &ctx(&f.dir),
+            &mut no_progress(),
+        )
+        .unwrap_err();
+        assert_eq!(e.kind, Kind::Checksum, "{e}");
+        // release without the signature asset
+        write_sums(&f.sums, &f.sig, &good);
+        let mut rel = f.release.clone();
+        rel.assets.retain(|a| a.name != "SHA256SUMS.sig");
+        let e = install(
+            &m,
+            &rel,
+            &Net::default(),
+            Arch::X64,
+            &ctx(&f.dir),
+            &mut no_progress(),
+        )
+        .unwrap_err();
+        std::env::remove_var(FEED_ENV);
+        assert_eq!(e.kind, Kind::Checksum, "{e}");
+        assert_eq!(std::fs::read(&f.target).unwrap(), b"old");
+        assert!(leftovers(&f.dir).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn a_failed_download_leaves_no_temp_file_and_the_old_copy() {
         let _g = env_lock();
         std::env::set_var(FEED_ENV, "/x");
         let mut f = appimage_fixture("faildl", b"new build");
-        std::fs::write(&f.sums, format!("{}  {}\n", sha(b"new build"), f.name)).unwrap();
+        write_sums(
+            &f.sums,
+            &f.sig,
+            &format!("{}  {}\n", sha(b"new build"), f.name),
+        );
         for a in &mut f.release.assets {
             if a.name == f.name {
                 a.url = f.dir.join("does-not-exist").display().to_string();
@@ -1794,7 +1956,11 @@ mod tests {
         let _g = env_lock();
         std::env::remove_var(FEED_ENV);
         let f = appimage_fixture("foreign", b"new build");
-        std::fs::write(&f.sums, format!("{}  {}\n", sha(b"new build"), f.name)).unwrap();
+        write_sums(
+            &f.sums,
+            &f.sig,
+            &format!("{}  {}\n", sha(b"new build"), f.name),
+        );
         let m = Method::AppImage(f.target.clone());
         let e = install(
             &m,
@@ -1821,12 +1987,14 @@ mod tests {
         let setup = d.join("src-setup.exe");
         std::fs::write(&setup, b"installer").unwrap();
         let sums = d.join("SHA256SUMS");
-        std::fs::write(&sums, format!("{}  {name}\n", sha(b"tampered"))).unwrap();
+        let sig = d.join("SHA256SUMS.sig");
+        write_sums(&sums, &sig, &format!("{}  {name}\n", sha(b"tampered")));
         let rel = parse_release(&release_json(
             "v9.0.1",
             &[
                 (name, &setup.display().to_string()),
                 ("SHA256SUMS", &sums.display().to_string()),
+                ("SHA256SUMS.sig", &sig.display().to_string()),
             ],
         ))
         .unwrap();
@@ -1870,16 +2038,18 @@ mod tests {
         let src = d.join("src.bin");
         script(&src, body);
         let sums = d.join("SHA256SUMS");
-        std::fs::write(
+        let sig = d.join("SHA256SUMS.sig");
+        write_sums(
             &sums,
-            format!("{}  {name}\n", sha(&std::fs::read(&src).unwrap())),
-        )
-        .unwrap();
+            &sig,
+            &format!("{}  {name}\n", sha(&std::fs::read(&src).unwrap())),
+        );
         let rel = parse_release(&release_json(
             "v9.0.0",
             &[
                 (name, &src.display().to_string()),
                 ("SHA256SUMS", &sums.display().to_string()),
+                ("SHA256SUMS.sig", &sig.display().to_string()),
             ],
         ))
         .unwrap();
@@ -2312,13 +2482,15 @@ mod tests {
         let src = d.join("src.flatpak");
         std::fs::write(&src, b"bundle").unwrap();
         let sums = d.join("SHA256SUMS");
+        let sig = d.join("SHA256SUMS.sig");
         let name = "Archiv_x86_64.flatpak";
-        std::fs::write(&sums, format!("{}  {name}\n", sha(b"bundle"))).unwrap();
+        write_sums(&sums, &sig, &format!("{}  {name}\n", sha(b"bundle")));
         let rel = parse_release(&release_json(
             "v9.0.0",
             &[
                 (name, &src.display().to_string()),
                 ("SHA256SUMS", &sums.display().to_string()),
+                ("SHA256SUMS.sig", &sig.display().to_string()),
             ],
         ))
         .unwrap();
@@ -2339,7 +2511,7 @@ mod tests {
         );
         // tampered: refused, nothing left in Downloads
         let _ = std::fs::remove_file(downloads.join(name));
-        std::fs::write(&sums, format!("{}  {name}\n", sha(b"other"))).unwrap();
+        write_sums(&sums, &sig, &format!("{}  {name}\n", sha(b"other")));
         let e = install(
             &Method::Flatpak,
             &rel,

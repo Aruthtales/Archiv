@@ -88,9 +88,10 @@ and signature, and updates itself on Linux.
 
 Status: `v0.8.0` published on 2026-12-24 with Linux rpm/deb/AppImage/Flatpak,
 Windows exe/msi, macOS dmg/app.tar.gz, and `SHA256SUMS`; the updater points at
-`Aruthtales/Archiv` releases. Not yet tested: Arch/CachyOS `PKGBUILD` on real
-Arch, AppImage build on Fedora (blocked by missing libappindicator headers),
-and signed release checksums (SHA-256 only for now).
+`Aruthtales/Archiv` releases. `v0.8.1` adds Ed25519 signing (`SHA256SUMS.sig`)
+with verification in the updater and updates the Arch `PKGBUILD` (release build
+tested in an Arch container, x86_64). Still not tested: AppImage build on Fedora
+(blocked by missing libappindicator headers).
 
 ## M5 - Optional experiments
 

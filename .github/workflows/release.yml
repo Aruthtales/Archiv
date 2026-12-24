@@ -212,6 +212,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           set -euo pipefail
           gh release upload "$RELEASE_TAG" flatpak-assets/*.flatpak --clobber
@@ -226,7 +227,7 @@ jobs:
             --jq '.[] | "\(.id) \(.size) \(.name)"' > assets.txt
           while read -r id size name; do
             case "$name" in
-              SHA256SUMS) continue ;;
+              SHA256SUMS | SHA256SUMS.sig) continue ;;
               */* | *\ * | .*) echo "::error::unexpected asset name: $name"; exit 1 ;;
             esac
             gh api -H "Accept: application/octet-stream" \
@@ -246,10 +247,20 @@ jobs:
             compgen -G "release-assets/$pattern" >/dev/null \
               || { echo "::error::release $RELEASE_TAG has no asset matching $pattern"; exit 1; }
           done
-          rm -f release-assets/SHA256SUMS
+          rm -f release-assets/SHA256SUMS release-assets/SHA256SUMS.sig
           (cd release-assets && sha256sum -- * > SHA256SUMS)
           echo "--- SHA256SUMS ---"; cat release-assets/SHA256SUMS
           gh release upload "$RELEASE_TAG" release-assets/SHA256SUMS --clobber
+          # Sign the exact uploaded bytes with the Ed25519 release key. The
+          # public half is embedded in src-tauri/src/updater.rs (UPDATE_PUBKEY).
+          [ -n "${UPDATE_SIGNING_KEY:-}" ] || { echo "::error::UPDATE_SIGNING_KEY secret is not set"; exit 1; }
+          keyfile=$(mktemp)
+          chmod 600 "$keyfile"
+          trap 'rm -f "$keyfile"' EXIT
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$keyfile"
+          openssl pkeyutl -sign -rawin -inkey "$keyfile" \
+            -in release-assets/SHA256SUMS -out release-assets/SHA256SUMS.sig
+          gh release upload "$RELEASE_TAG" release-assets/SHA256SUMS.sig --clobber
 
           # Publishing also creates the tag when a manual run cut the release.
           gh release edit "$RELEASE_TAG" --draft=false --latest
