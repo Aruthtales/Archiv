@@ -69,7 +69,7 @@ modules:
       - type: file
         path: flatpak/io.github.aruthtales.Archiv.metainfo.xml
       - type: file
-        path: flatpak/io.github.aruthtales.Archiv.svg
+        path: flatpak/io.github.aruthtales.Archiv.png
     build-commands:
       - ./rust-toolchain/install.sh --prefix=/run/build/archiv/rust --without=rust-docs --disable-ldconfig
       - cargo --offline fetch --locked --manifest-path src-tauri/Cargo.toml
@@ -77,5 +77,5 @@ modules:
       - install -Dm755 src-tauri/target/release/archiv /app/bin/archiv
       - install -Dm644 io.github.aruthtales.Archiv.desktop /app/share/applications/io.github.aruthtales.Archiv.desktop
       - install -Dm644 io.github.aruthtales.Archiv.metainfo.xml /app/share/metainfo/io.github.aruthtales.Archiv.metainfo.xml
-      - install -Dm644 io.github.aruthtales.Archiv.svg /app/share/icons/hicolor/scalable/apps/io.github.aruthtales.Archiv.svg
+      - install -Dm644 io.github.aruthtales.Archiv.png /app/share/icons/hicolor/512x512/apps/io.github.aruthtales.Archiv.png
       - install -Dm644 LICENSE /app/share/licenses/io.github.aruthtales.Archiv/LICENSE

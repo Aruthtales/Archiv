@@ -12,14 +12,11 @@
 // Both are 36x36 px = 18pt @2x, which is exactly the height tray-icon renders a
 // status-item image at, so the bitmap lands 1:1 on a Retina menu bar.
 //
-// Input is `icons/icon.png` (the 512px render of icons/app-icon.svg), so the SVG
-// stays the single source of truth for every icon in the repo. The mark is a
-// white-stroked speech bubble with a white handset on a green rounded square;
-// the silhouette we want is "the bubble, filled, with the handset knocked out".
-// We recover that from the raster rather than the path data: flood-fill the
-// non-white pixels inward from the border, and everything the fill cannot reach
-// (it is walled off by the bubble's white stroke) is the bubble. The handset is
-// then the white blob that is not the stroke ring itself.
+// Input is `icons/icon.png` (the 512px render of icons/app-icon.png), so the
+// PNG stays the single source of truth for every icon in the repo. The mark is
+// a cream speech bubble on a navy rounded square; the silhouette we want is the
+// filled bubble shape, with the interior artwork swallowed by a flood fill that
+// starts at the transparent/navy border and stops at the cream bubble wall.
 //
 // Zero dependencies — PNG in/out via node:zlib, matching the other scripts here.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -139,30 +136,25 @@ function encodeAlphaPng(size, alpha) {
 
 // --- silhouette extraction ---------------------------------------------------
 
-const GREEN = [0x25, 0xd3, 0x66];
-
-/** Per-pixel "how white is this" in [0,1], along the green -> white ramp. */
-function whiteness(px, i) {
-  const a = px[i + 3] / 255;
-  if (a < 0.5) return 0; // transparent corner of the rounded square
-  const t = (px[i] - GREEN[0]) / (255 - GREEN[0]); // red channel separates green from white
-  return Math.max(0, Math.min(1, t));
+/** Cream bubble pixels (interior artwork and navy background are excluded). */
+function isCream(px, i) {
+  if (px[i + 3] < 128) return false;
+  return px[i] > 190 && px[i + 1] > 185 && px[i + 2] > 160;
 }
 
 function extractSilhouette({ w, h, px }) {
-  const white = new Uint8Array(w * h);
-  for (let i = 0, p = 0; p < w * h; p++, i += 4) white[p] = whiteness(px, i) >= 0.5 ? 1 : 0;
+  const cream = new Uint8Array(w * h);
+  for (let i = 0, p = 0; p < w * h; p++, i += 4) cream[p] = isCream(px, i) ? 1 : 0;
 
-  // Flood the non-white pixels in from the border. This eats the transparent
-  // corners and the whole green background plate, and stops dead at the white
-  // stroke that outlines the bubble — so anything left is bubble.
+  // Flood the non-cream pixels inward from the border. Everything it cannot
+  // reach is the front bubble, including the artwork painted inside it.
   const outside = new Uint8Array(w * h);
   const stack = [];
   for (let x = 0; x < w; x++) { stack.push(x, (h - 1) * w + x); }
   for (let y = 0; y < h; y++) { stack.push(y * w, y * w + w - 1); }
   while (stack.length) {
     const p = stack.pop();
-    if (outside[p] || white[p]) continue;
+    if (outside[p] || cream[p]) continue;
     outside[p] = 1;
     const x = p % w, y = (p - x) / w;
     if (x > 0) stack.push(p - 1);
@@ -171,47 +163,19 @@ function extractSilhouette({ w, h, px }) {
     if (y < h - 1) stack.push(p + w);
   }
 
-  // Two white shapes exist: the stroke ring around the bubble and the handset
-  // inside it. The ring is the one with the larger bounding box; every other
-  // white blob is a knockout (the handset).
-  const label = new Int32Array(w * h).fill(-1);
-  const boxes = [];
-  for (let p0 = 0; p0 < w * h; p0++) {
-    if (!white[p0] || label[p0] >= 0) continue;
-    const id = boxes.length;
-    const box = { x0: w, y0: h, x1: -1, y1: -1, n: 0 };
-    const q = [p0];
-    label[p0] = id;
-    while (q.length) {
-      const p = q.pop();
-      const x = p % w, y = (p - x) / w;
-      box.n++;
-      if (x < box.x0) box.x0 = x;
-      if (x > box.x1) box.x1 = x;
-      if (y < box.y0) box.y0 = y;
-      if (y > box.y1) box.y1 = y;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx, ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-          const np = ny * w + nx;
-          if (white[np] && label[np] < 0) { label[np] = id; q.push(np); }
-        }
-      }
-    }
-    boxes.push(box);
-  }
-  if (boxes.length < 2) throw new Error(`expected a stroke ring plus a handset, found ${boxes.length} white shape(s)`);
-  const area = (b) => (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1);
-  const ring = boxes.reduce((a, b) => (area(b) > area(a) ? b : a));
-  const ringId = boxes.indexOf(ring);
-
-  // Solid bubble, handset punched back out.
   const mask = new Uint8Array(w * h);
+  const box = { x0: w, y0: h, x1: -1, y1: -1 };
   for (let p = 0; p < w * h; p++) {
-    mask[p] = !outside[p] && !(white[p] && label[p] !== ringId) ? 1 : 0;
+    if (outside[p]) continue;
+    mask[p] = 1;
+    const x = p % w, y = (p - x) / w;
+    if (x < box.x0) box.x0 = x;
+    if (x > box.x1) box.x1 = x;
+    if (y < box.y0) box.y0 = y;
+    if (y > box.y1) box.y1 = y;
   }
-  return { mask, box: ring };
+  if (box.x1 < 0) throw new Error("no cream bubble found in icon.png");
+  return { mask, box };
 }
 
 // --- resampling --------------------------------------------------------------

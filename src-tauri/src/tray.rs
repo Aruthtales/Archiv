@@ -22,9 +22,9 @@ use tauri::{
 };
 // macOS menu-bar items are expected to be *template* images: a monochrome
 // silhouette that AppKit tints for the current appearance (black on a light menu
-// bar, white on a dark one). Our green app mark is the one thing up there that
+// bar, white on a dark one). Our colour app mark is the one thing up there that
 // doesn't follow the system, so macOS gets its own pair of assets — generated
-// from the same app-icon.svg by `scripts/make-tray-template.mjs`. Windows and
+// from the same app icon by `scripts/make-tray-template.mjs`. Windows and
 // Linux tray areas have no such convention and keep the colour icon.
 #[cfg(target_os = "macos")]
 const ICON_NORMAL: &[u8] = include_bytes!("../icons/tray-macos-template.png");
