@@ -86,6 +86,12 @@ without changing the webview engine.
 Acceptance: a tagged release installs, checks for updates, verifies checksums
 and signature, and updates itself on Linux.
 
+Status: `v0.8.0` published on 2026-12-24 with Linux rpm/deb/AppImage/Flatpak,
+Windows exe/msi, macOS dmg/app.tar.gz, and `SHA256SUMS`; the updater points at
+`Aruthtales/Archiv` releases. Not yet tested: Arch/CachyOS `PKGBUILD` on real
+Arch, AppImage build on Fedora (blocked by missing libappindicator headers),
+and signed release checksums (SHA-256 only for now).
+
 ## M5 - Optional experiments
 
 - **Combined unread/recent view**: a native list of unread/recent items from
