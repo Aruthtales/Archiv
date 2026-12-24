@@ -577,8 +577,8 @@ fn os_notify(
     n.appname("Archiv")
         .summary(title)
         .body(body)
-        // Auto-dismiss after 30s unless the daemon's hover/action keeps it open.
-        .timeout(Timeout::Milliseconds(30_000))
+        // Auto-dismiss after 15s unless the daemon's hover/action keeps it open.
+        .timeout(Timeout::Milliseconds(15_000))
         .hint(Hint::DesktopEntry(desktop_entry(
             crate::settings::flatpak_id().as_deref(),
             std::env::var_os("APPIMAGE").is_some(),
